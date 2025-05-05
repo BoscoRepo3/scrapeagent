@@ -1,4 +1,7 @@
-# scrapeagent
+# ScrapeAgent
+<div>
+<img src="https://readme-typing-svg.demolab.com/?pause=1&size=50&color=f75c7e&center=True&width=1200&height=120&vCenter=True&lines=ScrapeAgent+AI+Analysis+Agent;Power+By+Terradots" />
+</div>
 
 ## Project Overview
 ScrapeAgent is a tool that collects data for Terradot’s real estate team. It gets information from LinkedIn posts, RSS feeds, and listing databases. It saves that data in the GoldenGai (GG AI) knowledge engine and the Terratone map app. It helps brokers find off-market deals faster and on a larger scale.
