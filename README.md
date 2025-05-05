@@ -1,1 +1,89 @@
 # scrapeagent
+
+## Project Overview
+ScrapeAgent is a tool that collects data for Terradot’s real estate team. It gets information from LinkedIn posts, RSS feeds, and listing databases. It saves that data in the GoldenGai (GG AI) knowledge engine and the Terratone map app. It helps brokers find off-market deals faster and on a larger scale.
+
+## Table of Contents
+- Key Features
+- Architecture
+- Getting Started
+- Configuration
+- Usage
+- Data Sources
+- Success Criteria
+- Development Workflow
+- Contributing
+- License
+
+## Key Features
+- Playwright scraper that runs a headless browser for LinkedIn and news sites
+- Geotagging module that adds latitude and longitude using Nominatim or Google Maps API
+- Relevance score function called score_v0 that ranks items with simple rules
+- Review dashboard built with React or Streamlit for manual approval or rejection
+- Promotion script that sends approved items to GG AI and Terratone and retries on errors
+
+## Architecture
+```
+[LinkedIn, RSS, MLS] -> ScrapeAgent -> Sandbox DB -> Review UI -> Promoter -> {GG AI, Terratone}
+```
+
+## Getting Started
+### Prerequisites
+- Docker and Docker Compose
+- Node.js version 14 or higher or Python 3.9 or higher
+- Postgres with pgvector or Qdrant
+
+### Installation
+1. Clone the repo:
+   ```bash
+   git clone git@github.com:Terradot/ScrapeAgent.git
+   cd ScrapeAgent
+   ```  
+2. Copy `.env.example` to `.env` and add your info.
+
+## Configuration
+In `.env`, set:
+```
+LINKEDIN_USERNAME=your_user
+LINKEDIN_PASSWORD=your_pass
+DATABASE_URL=postgres://...
+GG_API_KEY=xxx
+TERRATONE_URL=https://...
+```
+You can find selectors and rate limits in `config/selectors.yml`.
+
+## Usage
+### Run all services
+```
+docker-compose up --build
+```
+This starts scraper, dashboard, and promoter.
+
+### One-off scrape
+```
+npm run scrape:linkedin -- --account broker1
+```
+
+## Data Sources
+- LinkedIn posts from top brokers in Vancouver
+- RSS feeds from real estate news sites
+- MLS CSV loader for listings
+- Local board data exports
+
+## Success Criteria
+- Collect at least 50 LinkedIn posts per day
+- Get at least 70% of items marked useful by reviewers
+- Move data to search in 2 hours or less
+- Keep selectors and docs up to date
+
+## Development Workflow
+1. Make a branch from `develop` named `feature/...`
+2. Add tests in `tests/`
+3. Open a pull request for review
+
+## Contributing
+Read `CONTRIBUTING.md` for rules.
+
+## License
+MIT © Terradot
+
