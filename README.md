@@ -9,11 +9,18 @@ ScrapeAgent is a tool that collects data for Terradot’s real estate team. It g
 ## Table of Contents
 - [Key Features](#Key-Features)
 - [Architecture](#Architecture)
+- [End-to-End Flow](#end-to-end-flow)
+- [Tech-stack Decision Matrix](#tech-stack-decision-matrix)
+- [First-run Checklist](#first-run-checklist)
+- [Directory Structure](#directory-structure)
 - [Getting Started](#Getting-Started)
 - [Configuration](#Configuration)
 - [Usage](#Usage)
 - [Data Sources](#Data-Sources)
 - [Success Criteria](#Success-Criteria)
+- [Scraper Design](#scraper-design)
+- [CI/CD Pipeline](#cicd-pipeline)
+- [Environments](#Environments)
 - [Development Workflow](#Development-Workflow)
 - [Contributing](#Contributing)
 - [License](#License)
@@ -29,6 +36,42 @@ ScrapeAgent is a tool that collects data for Terradot’s real estate team. It g
 ```
 [LinkedIn, RSS, MLS] -> ScrapeAgent -> Sandbox DB -> Review UI -> Promoter -> {GG AI, Terratone}
 ```
+
+## End-to-End Flow
+- Scrape raw items from each source  
+- Geotag items with coordinates  
+- Compute relevance score  
+- Review items by hand  
+- Promote approved items to production
+
+## Tech-stack Decision Matrix
+Current decision
+| Component    | Option 1               | Option 2        | Suggesting     |
+|--------------|------------------------|-----------------|----------------|
+| Database     | Postgres + pgvector    | Qdrant          | Postgres       |
+| Scraper      | Playwright             | Axios + Cheerio | Playwright     |
+| UI           | React                  | Streamlit       | React          |
+| CI/CD        | GitHub Actions         | GitLab CI       | GitHub Actions |
+
+## First-run Checklist 
+A sample running list, will keep updating later on
+- Clone the repo and enter its folder  
+- Copy `.env.example` to `.env` and fill in values  
+- Run `docker-compose up --build`  
+- Check `db` is ready and tables exist  
+- Run one scrape job to confirm setup
+
+## Directory Structure
+A ideal Directory Structure, will keep updating base on later decisions
+.
+├── config
+│ └── selectors.yml
+├── scraper
+├── dashboard
+├── promoter
+├── migrations
+├── tests
+└── README.md
 
 ## Getting Started
 ### Prerequisites
@@ -78,6 +121,21 @@ npm run scrape:linkedin -- --account broker1
 - Get at least 70% of items marked useful by reviewers
 - Move data to search in 2 hours or less
 - Keep selectors and docs up to date
+
+## Scraper Design
+Session TBD
+
+## CI/CD Pipeline
+Session TBD
+
+## Environment
+LINKEDIN_USERNAME
+LINKEDIN_PASSWORD
+LI_COOKIE_DEV
+DATABASE_URL
+GG_API_KEY
+TERRATONE_URL
+(keep updating)
 
 ## Development Workflow
 1. Make a branch from `develop` named `feature/...`
