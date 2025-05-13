@@ -53,6 +53,12 @@ Current decision
 | UI           | React                  | Streamlit       | React          |
 | CI/CD        | GitHub Actions         | GitLab CI       | GitHub Actions |
 
+- For Database, We are likely running Postgres already in other team and pgvector adds fast vector search without a separate service. (Strong joins and transactions using SQL)
+- For Scraper, It works on pages that load data with JavaScript (Most pages sent from Alfred looks JS). And it has built-in waits, so we don’t write our own delays.
+- For UI, react allows us to control layout and state easily and share components accorss the dashboards feature easily
+- Since we are already using github, no extra step is needed if we directly use github actions.
+
+
 ## First-run Checklist 
 A sample running list, will keep updating later on
 - Clone the repo and enter its folder  
