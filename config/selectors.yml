@@ -1,0 +1,27 @@
+linkedin:
+  post:
+    container: ".feed-shared-update-v2"
+    author: ".feed-shared-actor__name"
+    content: ".feed-shared-update-v2__description-wrapper"
+    timestamp: "time.feed-shared-actor__sub-description"
+
+rss:
+  item:
+    container: "item"
+    title: "item > title"
+    link:  "item > link"
+    date:  "item > pubDate"
+
+mls:
+  listing:
+    container: "table.listings > tbody > tr"
+    id: "td.id"
+    address: "td.address"
+    price: "td.price"
+    date_listed: "td.date"
+
+board_data:
+  record:
+    container: "div.record"
+    headline: "h2.headline"
+    body: "div.body"
