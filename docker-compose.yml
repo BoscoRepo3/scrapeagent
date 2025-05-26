@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./scraper/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+
+  scraper:
+    build: ./scraper
+    env_file: .env
+    depends_on:
+      - db
+    volumes:
+      - ./config:/app/config
+      - ./scraper/logs:/app/logs
+
+  dashboard:
+    build: ./dashboard
+    env_file: .env
+    depends_on:
+      - db
+
+  promoter:
+    build: ./promoter
+    env_file: .env
+    depends_on:
+      - db
+
+volumes:
+  db_data:

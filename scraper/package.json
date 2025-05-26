@@ -1,0 +1,17 @@
+{
+  "name": "scrapeagent-linkedin-scraper",
+  "version": "1.0.0",
+  "description": "LinkedIn scraper for ScrapeAgent",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "scrape:linkedin": "node src/linkedin.js"
+  },
+  "dependencies": {
+    "playwright": "^1.40.0",
+    "dotenv": "^16.3.1",
+    "pg": "^8.11.3",
+    "yaml": "^2.3.2",
+    "winston": "^3.11.0"
+  }
+} 
