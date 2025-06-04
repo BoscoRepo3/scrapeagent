@@ -1,4 +1,4 @@
-version: '3.8'
+name: scrapeagent
 
 services:
   db:
@@ -11,7 +11,7 @@ services:
       - db_data:/var/lib/postgresql/data
       - ./scraper/init.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "5432:5432"
+      - "5433:5432"
 
   scraper:
     build: ./scraper

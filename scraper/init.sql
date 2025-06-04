@@ -1,3 +1,16 @@
+-- Create user if not exists (PostgreSQL 13 compatible)
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'scrapeagent') THEN
+        CREATE USER scrapeagent WITH PASSWORD 'scrapeagent123';
+    END IF;
+END
+$$;
+
+-- Grant necessary permissions
+ALTER USER scrapeagent WITH SUPERUSER;
+GRANT ALL PRIVILEGES ON DATABASE scrapeagent_db TO scrapeagent;
+
 -- Create necessary extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -52,6 +65,10 @@ CREATE TABLE IF NOT EXISTS promotion_log (
     created_at TIMESTAMP DEFAULT NOW(),
     UNIQUE(artifact_id, target)
 );
+
+-- Grant permissions on all tables
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO scrapeagent;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO scrapeagent;
 
 -- Create indexes
 CREATE INDEX IF NOT EXISTS idx_artifacts_source ON artifacts(source);

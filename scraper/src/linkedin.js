@@ -17,8 +17,13 @@ class LinkedInScraper {
   async init() {
     try {
       logger.info('Initializing browser...');
+      
+      // Can control whether to show browser window through environment variable
+      const headless = process.env.BROWSER_HEADLESS !== 'false';
+      logger.info(`Browser mode: ${headless ? 'headless' : 'with UI'}`);
+      
       this.browser = await chromium.launch({
-        headless: true
+        headless: headless  // Default headless mode, set BROWSER_HEADLESS=false to show browser
       });
       this.context = await this.browser.newContext({
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
@@ -45,27 +50,52 @@ class LinkedInScraper {
       
       // If there is a cookie, try to use it for login
       if (this.config.cookie) {
+        logger.info('Using cookie login...');
         await this.loginWithCookie();
         return;
       }
       
-      // Otherwise, use username and password for login
-      await this.page.goto('https://www.linkedin.com/login', { waitUntil: 'networkidle' });
+      // Otherwise, use username and password for login - Use more flexible waiting strategy
+      logger.info('Using username/password login...');
+      logger.info('Navigating to LinkedIn login page...');
+      await this.page.goto('https://www.linkedin.com/login', { 
+        waitUntil: 'domcontentloaded',
+        timeout: 45000 
+      });
+      
+      // Wait for page to stabilize
+      await this.page.waitForTimeout(2000);
+      
+      // Wait for username input field to appear
+      await this.page.waitForSelector('input#username', { timeout: 10000 });
       
       // Input username and password
       await this.page.fill('input#username', this.config.username);
       await this.page.fill('input#password', this.config.password);
       
       // Click login button
+      logger.info('Clicking login button...');
       await this.page.click('button[type="submit"]');
       
-      // Wait for login to complete
-      await this.page.waitForNavigation({ waitUntil: 'networkidle' });
+      // Use more flexible waiting strategy
+      try {
+        await this.page.waitForLoadState('domcontentloaded', { timeout: 15000 });
+        logger.info('Page loaded successfully');
+      } catch (e) {
+        logger.warn('Page load timeout, attempting to continue...');
+      }
       
-        // Check if login is successful
+      // Wait for a while to stabilize the page
+      await this.page.waitForTimeout(3000);
+      
+      // Check if login is successful
       const currentUrl = this.page.url();
-      if (currentUrl.includes('feed') || currentUrl.includes('checkpoint')) {
+      logger.info(`Current page URL: ${currentUrl}`);
+      
+      if (currentUrl.includes('feed') || currentUrl.includes('checkpoint') || currentUrl.includes('linkedin.com/in/')) {
         logger.info('LinkedIn login successful');
+      } else if (currentUrl.includes('challenge')) {
+        logger.warn('Encountered security verification page');
       } else {
         // May need to handle captcha or other security checks
         logger.warn(`LinkedIn login redirected to unexpected page: ${currentUrl}`);
@@ -92,8 +122,15 @@ class LinkedInScraper {
       // Set cookie
       await this.context.addCookies(cookies);
       
-      // Visit home page to check login status   
-      await this.page.goto('https://www.linkedin.com/feed/', { waitUntil: 'networkidle' });
+      // Visit home page to check login status - Use more flexible waiting strategy   
+      logger.info('Navigating to LinkedIn feed with cookies...');
+      await this.page.goto('https://www.linkedin.com/feed/', { 
+        waitUntil: 'domcontentloaded',
+        timeout: 30000 
+      });
+      
+      // Wait for page to stabilize
+      await this.page.waitForTimeout(2000);
       
       // Check if login is successful
       const isLoggedIn = await this.page.evaluate(() => {
@@ -135,7 +172,11 @@ class LinkedInScraper {
   async visitProfile(username) {
     try {
       logger.info(`Visiting user profile: ${username}`);
-      await this.page.goto(`https://www.linkedin.com/in/${username}/`, { waitUntil: 'networkidle' });
+      await this.page.goto(`https://www.linkedin.com/in/${username}/`, { 
+        waitUntil: 'domcontentloaded',
+        timeout: 30000 
+      });
+      await this.page.waitForTimeout(2000); // Wait for page to stabilize
       logger.info(`Successfully visited user profile: ${username}`);
     } catch (error) {
         logger.error(`Failed to visit user profile: ${username}`, error);
@@ -149,7 +190,11 @@ class LinkedInScraper {
   async visitFeed() {
     try {
       logger.info('Visiting LinkedIn home page feed...');
-      await this.page.goto('https://www.linkedin.com/feed/', { waitUntil: 'networkidle' });
+      await this.page.goto('https://www.linkedin.com/feed/', { 
+        waitUntil: 'domcontentloaded',
+        timeout: 30000 
+      });
+      await this.page.waitForTimeout(2000); // Wait for page to stabilize
       logger.info('Successfully visited LinkedIn home page feed');
     } catch (error) {
       logger.error('Failed to visit LinkedIn home page feed:', error);

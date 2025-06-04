@@ -1,0 +1,196 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const logger = require('./logger');
+
+// Correctly load .env file - need to specify the correct path
+const dotenv = require('dotenv');
+const envPath = path.resolve(__dirname, '..', '..', '.env');
+dotenv.config({ path: envPath });
+
+/**
+ * LinkedIn Cookie retrieval tool
+ * This script will use username and password to login LinkedIn, then save cookies for later use
+ */
+class LinkedInCookieHelper {
+  constructor() {
+    this.browser = null;
+    this.context = null;
+    this.page = null;
+    
+    // Check necessary environment variables
+    this.validateEnvironment();
+  }
+
+  validateEnvironment() {
+    const username = process.env.LINKEDIN_USERNAME;
+    const password = process.env.LINKEDIN_PASSWORD;
+    
+    if (!username || !password) {
+      logger.error('Missing necessary environment variables:');
+      logger.error(`LINKEDIN_USERNAME: ${username ? '已设置' : '未设置'}`);
+      logger.error(`LINKEDIN_PASSWORD: ${password ? '已设置' : '未设置'}`);
+      logger.error(`Please check .env file configuration`);
+      throw new Error('环境变量配置不完整');
+    }
+    
+    logger.info('Environment variables validated');
+  }
+
+  async init() {
+    logger.info('Initializing browser...');
+    this.browser = await chromium.launch({
+      headless: false, // Set to false to observe login process
+      devtools: false
+    });
+    
+    this.context = await this.browser.newContext({
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',
+      viewport: { width: 1280, height: 800 }
+    });
+    
+    this.page = await this.context.newPage();
+    this.page.setDefaultTimeout(30000);
+  }
+
+  async loginAndSaveCookies() {
+    try {
+      logger.info('Logging in LinkedIn to get cookies...');
+      
+      // Visit LinkedIn login page - Use more flexible waiting strategy
+      logger.info('Visiting LinkedIn login page...');
+      await this.page.goto('https://www.linkedin.com/login', { 
+        waitUntil: 'domcontentloaded',
+        timeout: 45000 
+      });
+      
+      // Wait for page to stabilize
+      await this.page.waitForTimeout(2000);
+      
+      // Get environment variables
+      const username = process.env.LINKEDIN_USERNAME;
+      const password = process.env.LINKEDIN_PASSWORD;
+      
+      logger.info(`Using username: ${username}`);
+      
+      // Wait for username input field to appear
+      await this.page.waitForSelector('input#username', { timeout: 10000 });
+      
+      // Input username and password
+      await this.page.fill('input#username', username);
+      await this.page.fill('input#password', password);
+      
+      // Click login button
+      logger.info('Clicking login button...');
+      await this.page.click('button[type="submit"]');
+      
+      // Use more flexible waiting strategy
+      try {
+        // Wait for page to redirect, but use shorter timeout
+        await this.page.waitForLoadState('domcontentloaded', { timeout: 15000 });
+        logger.info('Page loaded');
+      } catch (e) {
+        logger.warn('Page load timeout, attempting to continue...');
+      }
+      
+      // Wait for a while to stabilize the page
+      await this.page.waitForTimeout(3000);
+      
+      // Check login status
+      const currentUrl = this.page.url();
+      logger.info(`Current page URL: ${currentUrl}`);
+      
+      if (currentUrl.includes('feed') || currentUrl.includes('checkpoint') || currentUrl.includes('linkedin.com/in/')) {
+        logger.info('LinkedIn login successful');
+      } else if (currentUrl.includes('challenge')) {
+        logger.warn('Encountered security verification page, need to handle manually');
+        logger.info('Please complete verification in the browser, then press Enter to continue...');
+        await this.waitForUserInput();
+      } else {
+        logger.warn(`Redirected to unexpected page after login: ${currentUrl}`);
+        // Give user time to manually handle any issues
+        logger.info('If you encounter a captcha or security check, please complete it manually, then press Enter to continue...');
+        await this.waitForUserInput();
+      }
+
+      // Wait for cookies to be set
+      const cookies = await this.context.cookies();
+      
+      if (cookies.length === 0) {
+        throw new Error('Unable to get any cookies, please check login status'); // Unable to get any cookies, please check login status
+      }
+
+      // Filter important LinkedIn cookies
+      const importantCookies = cookies.filter(cookie => 
+        ['li_at', 'JSESSIONID', 'li-oatml', 'lang', 'bcookie', 'bscookie'].includes(cookie.name)
+      );
+      
+      logger.info(`Got ${importantCookies.length} important cookies, total ${cookies.length} cookies`);
+      
+      if (importantCookies.length === 0) {
+        logger.warn('Unable to find critical LinkedIn authentication cookies, but will save all cookies'); // Unable to find critical LinkedIn authentication cookies, but will save all cookies
+      }
+      
+      // Save cookies to file
+      const cookieStr = JSON.stringify(cookies, null, 2);
+      const cookieFilePath = path.join(__dirname, '..', 'cookies.json');
+      fs.writeFileSync(cookieFilePath, cookieStr);
+      
+      // Output format for .env file
+      const envCookieStr = JSON.stringify(cookies);
+      
+      logger.info(`Successfully got ${cookies.length} cookies`);
+      logger.info(`Cookies saved to: ${cookieFilePath}`);
+      logger.info('\n=== Please copy the following content to the LI_COOKIE_DEV field in the .env file ===');
+      console.log(envCookieStr);
+      logger.info('=== Copy completed ===\n');
+      
+      // Save simplified environment variable format
+      const envFilePath = path.join(__dirname, '..', 'linkedin-cookie.env');
+      fs.writeFileSync(envFilePath, `LI_COOKIE_DEV=${envCookieStr}`);
+      logger.info(`Environment variable format saved to: ${envFilePath}`);
+      
+      return cookies;
+      
+    } catch (error) {
+      logger.error('Failed to get cookies:', error);
+      throw error;
+    }
+  }
+
+  async waitForUserInput() {
+    return new Promise((resolve) => {
+      process.stdin.once('data', () => {
+        resolve();
+      });
+    });
+  }
+
+  async close() {
+    if (this.browser) {
+      await this.browser.close();
+    }
+  }
+}
+
+// Main function
+async function main() {
+  const helper = new LinkedInCookieHelper();
+  
+  try {
+    await helper.init();
+    await helper.loginAndSaveCookies();
+    logger.info('Cookie retrieval completed!');
+  } catch (error) {
+    logger.error('Execution failed:', error);
+  } finally {
+    await helper.close();
+  }
+}
+
+// If running this file directly
+if (require.main === module) {
+  main().catch(console.error);
+}
+
+module.exports = LinkedInCookieHelper; 

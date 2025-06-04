@@ -3,23 +3,24 @@ const path = require('path');
 const YAML = require('yaml');
 const dotenv = require('dotenv');
 
-// 加载环境变量
-dotenv.config();
+// Correctly load environment variables - need to specify the correct path
+const envPath = path.resolve(__dirname, '..', '..', '.env');
+dotenv.config({ path: envPath });
 
-// 加载选择器配置
+// Load selector configuration
 const selectorsPath = path.join(__dirname, '..', '..', 'config', 'selectors.yml');
 const selectorsFile = fs.readFileSync(selectorsPath, 'utf8');
 const selectors = YAML.parse(selectorsFile);
 
-// LinkedIn配置
+// LinkedIn configuration
 const linkedinConfig = {
   username: process.env.LINKEDIN_USERNAME,
   password: process.env.LINKEDIN_PASSWORD,
-  cookie: process.env.LI_COOKIE_DEV, // 可选，如果有Cookie可以直接使用
+  cookie: process.env.LI_COOKIE_DEV, // Optional, if you have a cookie, you can use it directly
   selectors: selectors.linkedin
 };
 
-// 数据库配置
+// Database configuration
 const dbConfig = {
   connectionString: process.env.DATABASE_URL
 };

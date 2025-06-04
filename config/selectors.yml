@@ -1,9 +1,19 @@
 linkedin:
   post:
-    container: ".feed-shared-update-v2"
-    author: ".feed-shared-actor__name"
-    content: ".feed-shared-update-v2__description-wrapper"
-    timestamp: "time.feed-shared-actor__sub-description"
+    container: "[data-id^='urn:li:activity']"
+    author: ".update-components-actor__title"
+    author_avatar: ".update-components-actor__avatar img, .feed-shared-actor__avatar img"
+    author_title: ".update-components-actor__description, .feed-shared-actor__sub-description"
+    content: ".update-components-text"
+    timestamp: "time[datetime], .update-components-actor__sub-description time, [data-test-id='main-feed-activity-card'] time"
+    likes: "[data-control-name='reactions_count'], .social-counts-reactions__count"
+    comments: "[data-control-name='comments_count'], .social-counts-comments__count"
+    shares: "[data-control-name='share_count'], .social-counts-shares__count"
+    images: ".update-components-image img, .feed-shared-image img"
+    videos: "video, .video-thumbnail"
+    link: ".update-components-article__link, .feed-shared-article__link"
+    link_title: ".update-components-article__title, .feed-shared-article__title"
+    hashtags: "a[href*='/hashtag/']"
 
 rss:
   item:
