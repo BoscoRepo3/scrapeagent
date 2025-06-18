@@ -7,6 +7,9 @@
 ScrapeAgent is a tool that collects data for Terradot’s real estate team. It gets information from LinkedIn posts, RSS feeds, and listing databases. It saves that data in the GoldenGai (GG AI) knowledge engine and the Terratone map app. It helps brokers find off-market deals faster and on a larger scale.
 
 ## Table of Contents
+- [Linkedin](#Linkedin-Quick-Guide)
+- [RSS](#rss-quick-guide)
+- [Dashboard](#dashboard-quick-guide)
 - [Key Features](#Key-Features)
 - [Architecture](#Architecture)
 - [End-to-End Flow](#end-to-end-flow)
@@ -24,6 +27,50 @@ ScrapeAgent is a tool that collects data for Terradot’s real estate team. It g
 - [Development Workflow](#Development-Workflow)
 - [Contributing](#Contributing)
 - [License](#License)
+
+
+## Linkedin Quick Guide
+Please Check Installation & Configuration for first time use
+
+### Quick Start
+```bash
+cd scraper
+npm run scrape:linkedin:enhanced  # Run enhanced LinkedIn scraper
+npm run get-cookies              # Get new login cookies
+npm run quick-start              # Quick start script
+```
+
+### Configuration Requirements
+- Set `LINKEDIN_USERNAME` and `LINKEDIN_PASSWORD` in `.env` file
+- Optional: Set `LI_COOKIE_DEV` to use saved cookies for login
+- Scraper automatically fetches LinkedIn posts and saves to database
+
+## RSS Quick Guide  
+### Quick Start
+```bash
+cd scraper
+npm run scrape:rss               # Run RSS scraper
+npm run test:rss                 # Test RSS feeds
+```
+
+### Supported RSS Sources
+- Daily Hive Vancouver - Vancouver news (automatically filters real estate content)
+- Storeys - Canadian real estate professional website
+- ConnectCRE - Commercial real estate news
+- Automatically identifies and scores real estate related articles
+
+## Dashboard Quick Guide
+### Quick Start
+```bash
+cd dashboard
+npm start                        # Start web dashboard
+```
+
+### Features
+- Visit `http://localhost:3001` to view all scraped data
+- Filter data by source, status, and score
+- Mark articles as read, saved, or favorite
+- View statistics and data overview
 
 ## Key Features
 - Playwright scraper that runs a headless browser for LinkedIn and news sites
@@ -80,29 +127,86 @@ A ideal Directory Structure, will keep updating base on later decisions
 └── README.md
 
 ## Getting Started
-### Prerequisites
+### System Requirements
 - Docker and Docker Compose
-- Node.js version 14 or higher or Python 3.9 or higher
-- Postgres with pgvector or Qdrant
+- Node.js version 16 or higher
+- PostgreSQL database (automatically installed via Docker)
 
-### Installation
-1. Clone the repo:
+### Installation Steps
+1. **Clone the project**
    ```bash
    git clone git@github.com:Terradot/ScrapeAgent.git
    cd ScrapeAgent
-   ```  
-2. Copy `.env.example` to `.env` and add your info.
+   ```
+
+2. **Configure environment variables**
+   ```bash
+   cp .env.example .env
+   # Edit .env file and fill in necessary configuration
+   ```
+
+3. **Start database**
+   ```bash
+   docker-compose up -d db
+   # Wait for database to start up
+   ```
+
+4. **Install dependencies**
+   ```bash
+   # Install scraper dependencies
+   cd scraper && npm install
+   
+   # Install dashboard dependencies  
+   cd ../dashboard && npm install
+   ```
+
+5. **Verify installation**
+   ```bash
+   cd ../scraper
+   npm run status  # Check project status
+   ```
 
 ## Configuration
-In `.env`, set:
+### Environment Variables Configuration
+Set the following variables in the `.env` file:
+
+#### Required Configuration
+```bash
+# Database configuration
+DB_USER=scrapeagent
+DB_PASS=scrapeagent123  
+DB_NAME=scrapeagent_db
+DATABASE_URL=postgresql://scrapeagent:scrapeagent123@localhost:5433/scrapeagent_db
+
+# LinkedIn login credentials
+LINKEDIN_USERNAME=your_linkedin_email
+LINKEDIN_PASSWORD=your_linkedin_password
 ```
-LINKEDIN_USERNAME=your_user
-LINKEDIN_PASSWORD=your_pass
-DATABASE_URL=postgres://...
-GG_API_KEY=xxx
-TERRATONE_URL=https://...
+
+#### Optional Configuration
+```bash
+# LinkedIn Cookie (optional, to avoid frequent login)
+LI_COOKIE_DEV=your_saved_cookie_json
+
+# External APIs (not currently used)
+GG_API_KEY=your_golden_gai_api_key
+TERRATONE_URL=https://your-terratone-url
+
+# Browser mode (for development)
+BROWSER_HEADLESS=true  # Set to false to show browser window
 ```
-You can find selectors and rate limits in `config/selectors.yml`.
+
+### Scraper Selector Configuration
+Scraper selectors and rate limit configuration are in `config/selectors.yml` file:
+- LinkedIn CSS selectors
+- RSS feed configuration  
+- Scraping frequency settings
+- Data filtering rules
+
+### Port Configuration
+- Database: `localhost:5433` (PostgreSQL)
+- Dashboard: `localhost:3001` (Web interface)
+- Scraper: Runs in background, no port
 
 ## Usage
 ### Run all services
