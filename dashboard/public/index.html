@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScrapeAgent Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+<body>
+    <!-- top navigation bar -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <h1 class="header-title">
+                    <span class="material-icons">analytics</span>
+                    ScrapeAgent Dashboard
+                </h1>
+            </div>
+            <div class="header-right">
+                <a href="settings.html" class="settings-link">Settings</a>
+                <div class="connection-status" id="connection-status">🔄 Connecting...</div>
+                <div class="stats-summary" id="statsSummary">
+                    <div class="stat-item">
+                        <span class="stat-value" id="totalCount">-</span>
+                        <span class="stat-label">Total Data</span> 
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value" id="avgScore">-</span>
+                        <span class="stat-label">Average Score</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- main content area -->
+    <main class="main-content">
+        <!-- sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <h3 class="sidebar-title">Filters & Sort</h3>
+                
+                <div class="dropdown-group">
+                    <label class="dropdown-label">Data Source</label>
+                    <select id="sourceSelect" class="dropdown-select">
+                        <option value="">All</option>
+                        <option value="linkedin">LinkedIn</option>
+                        <option value="rss">All RSS</option>
+                        <option value="dailyhive">Daily Hive</option>
+                        <option value="storeys">Storeys</option>
+                        <option value="connectcre_ontario">ConnectCRE Ontario</option>
+                        <option value="connectcre_pacific">ConnectCRE Pacific</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-group">
+                    <label class="dropdown-label">Status</label>
+                    <select id="statusSelect" class="dropdown-select">
+                        <option value="">All</option>
+                        <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-group">
+                    <label class="dropdown-label">Sort By</label>
+                    <select id="sortSelect" class="dropdown-select">
+                        <option value="time_desc">Newest First</option>
+                        <option value="time_asc">Oldest First</option>
+                        <option value="score_desc">Highest Score</option>
+                        <option value="score_asc">Lowest Score</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-group">
+                    <label class="dropdown-label">Read Status</label>
+                    <select id="readStatusSelect" class="dropdown-select">
+                        <option value="">All</option>
+                        <option value="unread">Unread</option>
+                        <option value="read">Read</option>
+                    </select>
+                </div>
+
+                <div class="dropdown-group">
+                    <label class="dropdown-label">Special</label>
+                    <select id="specialSelect" class="dropdown-select">
+                        <option value="">All</option>
+                        <option value="saved">Saved for Later</option>
+                        <option value="favorite">Favorites</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3 class="sidebar-title">Statistics</h3>
+                <div class="stats-detail" id="statsDetail">
+                    <!-- dynamic loading stats info -->
+                </div>
+            </div>
+
+            <div class="sidebar-section" style="margin-top: 24px;">
+                <h3 class="sidebar-title">Export Tools</h3>
+                <div class="export-buttons">
+                    <button class="btn btn-primary" id="exportCSV" onclick="dashboard.exportApprovedCSV()">
+                        <span class="material-icons">file_download</span>
+                        Export Approved CSV
+                    </button>
+                    <button class="btn btn-secondary" id="exportJSON" onclick="dashboard.exportApprovedJSON()">
+                        <span class="material-icons">cloud_upload</span>
+                        Export for GGAI
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- content area -->
+        <div class="content-area">
+            <!-- search and toolbar -->
+            <div class="toolbar">
+                <div class="search-container">
+                    <span class="material-icons search-icon">search</span>
+                    <input type="text" id="searchInput" placeholder="搜索内容或作者..." class="search-input">
+                </div>
+                <div class="toolbar-actions">
+                    <button class="btn btn-secondary" id="refreshBtn">
+                        <span class="material-icons">refresh</span>
+                        Refresh
+                    </button>
+                    <button class="btn btn-primary" id="runRssBtn">
+                        <span class="material-icons">rss_feed</span>
+                        Run RSS Scraper
+                    </button>
+                                    <button class="btn btn-primary" id="runLinkedInBtn">
+                    <span class="material-icons">business</span>
+                    Run Mark3 LinkedIn
+                    </button>
+                </div>
+            </div>
+
+            <!-- data table -->
+            <div class="data-container">
+                <div class="loading" id="loading">
+                    <div class="loading-spinner"></div>
+                    <span>Loading...</span>
+                </div>
+                
+                <div class="data-grid" id="dataGrid">
+                    <!-- data grid --> 
+                </div>
+
+                <!-- pagination -->
+                <div class="pagination" id="pagination">
+                    <!-- dynamic loading pagination -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- data detail modal -->
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Data Details</h2>
+                <button class="modal-close" id="modalClose">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- dynamic loading detail content -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="modalCancel">Cancel</button>
+                <button class="btn btn-success" id="modalApprove">Approve</button>
+                <button class="btn btn-danger" id="modalReject">Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="script.js"></script>
+</body>
+</html> 

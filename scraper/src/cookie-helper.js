@@ -28,10 +28,10 @@ class LinkedInCookieHelper {
     
     if (!username || !password) {
       logger.error('Missing necessary environment variables:');
-      logger.error(`LINKEDIN_USERNAME: ${username ? '已设置' : '未设置'}`);
-      logger.error(`LINKEDIN_PASSWORD: ${password ? '已设置' : '未设置'}`);
+      logger.error(`LINKEDIN_USERNAME: ${username ? 'set' : 'not set'}`);
+      logger.error(`LINKEDIN_PASSWORD: ${password ? 'set' : 'not set'}`);
       logger.error(`Please check .env file configuration`);
-      throw new Error('环境变量配置不完整');
+      throw new Error('environment variable configuration is incomplete');
     }
     
     logger.info('Environment variables validated');
@@ -149,6 +149,35 @@ class LinkedInCookieHelper {
       const envFilePath = path.join(__dirname, '..', 'linkedin-cookie.env');
       fs.writeFileSync(envFilePath, `LI_COOKIE_DEV=${envCookieStr}`);
       logger.info(`Environment variable format saved to: ${envFilePath}`);
+      
+      // auto update main .env file
+      try {
+        const mainEnvPath = path.join(__dirname, '..', '..', '.env');
+        if (fs.existsSync(mainEnvPath)) {
+          let envFileContent = fs.readFileSync(mainEnvPath, 'utf8');
+          
+          // find and replace LI_COOKIE_DEV line
+          const cookieRegex = /^LI_COOKIE_DEV=.*$/m;
+          const newCookieLine = `LI_COOKIE_DEV=${envCookieStr}`;
+          
+          if (cookieRegex.test(envFileContent)) {
+            // replace existing cookie line
+            envFileContent = envFileContent.replace(cookieRegex, newCookieLine);
+            logger.info('🔄 Updated existing LI_COOKIE_DEV in .env file');
+          } else {
+            // add new cookie line
+            envFileContent += `\n${newCookieLine}\n`;
+            logger.info('➕ Added LI_COOKIE_DEV to .env file');
+          }
+          
+          fs.writeFileSync(mainEnvPath, envFileContent);
+          logger.info(`✅ Main .env file updated: ${mainEnvPath}`);
+        } else {
+          logger.warn('⚠️ Main .env file not found, skipping auto-update');
+        }
+      } catch (error) {
+        logger.error('❌ Failed to update main .env file:', error.message);
+      }
       
       return cookies;
       

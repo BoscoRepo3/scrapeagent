@@ -1,45 +1,85 @@
-# 环境变量文件（包含敏感信息）
-.env
-
-# Node.js
+# 依赖包
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
 # 日志文件
 logs/
 *.log
 
-# 数据库文件
-*.db
-*.sqlite
+# 环境变量
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
-# Docker
-.docker/
+# LinkedIn 敏感文件
+scraper/linkedin-cookie.env
+scraper/cookies.json
 
-# macOS
+# Supabase 临时文件
+supabase/.temp/
+.supabase/
+
+# macOS 系统文件
 .DS_Store
-
-# Windows
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
 
-# IDE
+# 调试文件
+debug/
+*.debug
+
+# 临时文件
+temp/
+tmp/
+*.tmp
+
+# 编辑器文件
 .vscode/
 .idea/
 *.swp
 *.swo
+*~
 
-# 临时文件
-tmp/
-temp/
+# 包管理器文件
+package-lock.json
+yarn.lock
+
+# 数据库相关
+*.db
+*.sqlite
+
+# 配置文件备份
+*.bak
+*.orig
+
+# 测试覆盖率
+coverage/
+
+# 构建输出
+build/
+dist/
+.next/
+out/
+
+# Next.js 相关
+.next/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# TypeScript
+*.tsbuildinfo
 
 # Playwright
-test-results/
-playwright-report/
-playwright/.cache/
+/test-results/
+/playwright-report/
+/playwright/.cache/
 
-# 其他
-*.pid
-*.seed
-*.pid.lock 
+# 截图和调试文件
+debug-*.png
+*.screenshot.png 

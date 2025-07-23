@@ -12,11 +12,29 @@ const selectorsPath = path.join(__dirname, '..', '..', 'config', 'selectors.yml'
 const selectorsFile = fs.readFileSync(selectorsPath, 'utf8');
 const selectors = YAML.parse(selectorsFile);
 
+// Load LinkedIn cookie from file if environment variable is not set
+let linkedinCookie = process.env.LI_COOKIE_DEV;
+if (!linkedinCookie) {
+  try {
+    const cookiePath = path.join(__dirname, '..', 'linkedin-cookie.env');
+    if (fs.existsSync(cookiePath)) {
+      const cookieFile = fs.readFileSync(cookiePath, 'utf8');
+      const cookieMatch = cookieFile.match(/LI_COOKIE_DEV=(.+)/);
+      if (cookieMatch) {
+        linkedinCookie = cookieMatch[1];
+        console.log('🍪 load LinkedIn cookie from file');
+      }
+    }
+  } catch (error) {
+    console.warn('⚠️ cannot load cookie from file:', error.message);  
+  }
+}
+
 // LinkedIn configuration
 const linkedinConfig = {
-  username: process.env.LINKEDIN_USERNAME,
-  password: process.env.LINKEDIN_PASSWORD,
-  cookie: process.env.LI_COOKIE_DEV, // Optional, if you have a cookie, you can use it directly
+  username: process.env.LI_USERNAME || process.env.LINKEDIN_USERNAME,
+  password: process.env.LI_PASSWORD || process.env.LINKEDIN_PASSWORD,
+  cookie: linkedinCookie, // load from environment variable or file
   selectors: selectors.linkedin
 };
 
@@ -25,8 +43,37 @@ const dbConfig = {
   connectionString: process.env.DATABASE_URL
 };
 
+// RSS configuration
+const rssConfig = {
+  feeds: [
+    {
+      name: 'dailyhive',
+      url: 'https://dailyhive.com/feed/vancouver',
+      description: 'Daily Hive Vancouver - General news, need to filter real estate content'
+    },
+    {
+      name: 'storeys',
+      url: 'https://storeys.com/feed/',
+      description: 'Storeys - Canada real estate professional website' 
+    },
+    {
+      name: 'connectcre_pacific',
+      url: 'https://www.connectcre.ca/feed?story-market=pacific-canada',
+      description: 'ConnectCRE Pacific Canada - Canada Pacific region commercial real estate'
+    },
+    {
+      name: 'connectcre_ontario',
+      url: 'https://www.connectcre.ca/feed?story-market=ontario',
+      description: 'ConnectCRE Ontario - Ontario commercial real estate'
+    }
+  ],
+  updateInterval: 1, // update interval (minutes) - 1 minute for testing
+  maxArticlesPerFeed: 50 // max articles per feed
+};
+
 module.exports = {
   linkedinConfig,
   dbConfig,
+  rssConfig,
   selectors
 }; 
