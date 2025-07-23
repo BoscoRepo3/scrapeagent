@@ -18,7 +18,17 @@ class ImprovedLinkedInScraper {
       const headless = process.env.BROWSER_HEADLESS !== "false";
       this.browser = await chromium.launch({
         headless: headless,
-        slowMo: 200, // slower actions, more human-like behavior        
+        slowMo: 200, // slower actions, more human-like behavior
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-accelerated-2d-canvas',
+          '--no-first-run',
+          '--no-zygote',
+          '--single-process', // <- this is important for Railway/container environments
+          '--disable-gpu'
+        ]
       });
 
       this.context = await this.browser.newContext({

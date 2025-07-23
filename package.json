@@ -5,7 +5,7 @@
   "main": "dashboard/server.js",
   "scripts": {
     "start": "node dashboard/server.js",
-    "postinstall": "echo 'Installing dashboard dependencies...' && cd dashboard && npm install && echo 'Installing scraper dependencies...' && cd ../scraper && npm install && echo 'Installing Playwright...' && npx playwright install chromium && echo 'Listing project structure...' && ls -la /app",
+    "postinstall": "echo 'Installing dashboard dependencies...' && cd dashboard && npm install && echo 'Installing scraper dependencies...' && cd ../scraper && npm install && echo 'Installing Playwright with system dependencies...' && npx playwright install-deps && npx playwright install chromium && echo 'Listing project structure...' && ls -la /app",
     "build": "echo 'Build completed - checking directory structure' && ls -la"
   },
   "engines": {
