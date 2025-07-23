@@ -117,7 +117,8 @@ const transporter = createEmailTransporter();
 // middleware
 app.use(cors());
 app.use(express.json());
-app.use(express.static('public'));
+// Fix static files path for Railway deployment
+app.use(express.static(path.join(__dirname, 'public')));
 
 // test database connection
 async function testConnection() {
