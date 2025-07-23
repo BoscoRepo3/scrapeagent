@@ -46,8 +46,12 @@ if (process.env.DATABASE_URL) {
     user: dbUrl.username,
     password: decodeURIComponent(dbUrl.password),
     ssl: { rejectUnauthorized: false },
-    // Force IPv4 to avoid IPv6 connectivity issues
-    family: 4
+    // Multiple attempts to force IPv4
+    family: 4,
+    // Connection timeout
+    connectionTimeoutMillis: 10000,
+    // Try to force IPv4 through connection options
+    options: '--client_encoding=UTF8'
   };
 } else {
   poolConfig = {
@@ -866,16 +870,37 @@ app.post('/api/run/rss', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and script
-    const scraperDir = path.join(__dirname, '..', 'scraper');
+    // Path to the scraper directory and script - adjust for Railway deployment
+    const scraperDir = path.resolve(process.cwd(), 'scraper');
     const rssScriptPath = path.join(scraperDir, 'src', 'rss-scraper.js');
     
     console.log('🚀 Starting RSS scraper...');
     console.log('📁 Working directory:', scraperDir);
     console.log('📄 Script path:', rssScriptPath);
+    console.log('🔍 Current working directory:', process.cwd());
+    console.log('🔍 __dirname:', __dirname);
+    
+    // Check if scraper directory exists
+    const fs = require('fs');
+    if (!fs.existsSync(scraperDir)) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Scraper directory not found',
+        details: `Directory ${scraperDir} does not exist` 
+      });
+    }
+    
+    if (!fs.existsSync(rssScriptPath)) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'RSS scraper script not found',
+        details: `Script ${rssScriptPath} does not exist` 
+      });
+    }
     
     exec(`node "${rssScriptPath}"`, { 
-      cwd: scraperDir 
+      cwd: scraperDir,
+      shell: '/bin/bash'  // Use bash instead of default shell
     }, (error, stdout, stderr) => {
       if (error) {
         console.error('❌ RSS scraper error:', error);
@@ -909,16 +934,37 @@ app.post('/api/run/linkedin', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and mark3 LinkedIn script
-    const scraperDir = path.join(__dirname, '..', 'scraper');
+    // Path to the scraper directory and mark3 LinkedIn script - adjust for Railway deployment
+    const scraperDir = path.resolve(process.cwd(), 'scraper');
     const linkedinScriptPath = path.join(scraperDir, 'src', 'mark3-linkedin-improved.js');
     
     console.log('🚀 Starting LinkedIn scraper (mark3-improved)...');
     console.log('📁 Working directory:', scraperDir);
     console.log('📄 Script path:', linkedinScriptPath);
+    console.log('🔍 Current working directory:', process.cwd());
+    console.log('🔍 __dirname:', __dirname);
+    
+    // Check if scraper directory exists
+    const fs = require('fs');
+    if (!fs.existsSync(scraperDir)) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Scraper directory not found',
+        details: `Directory ${scraperDir} does not exist` 
+      });
+    }
+    
+    if (!fs.existsSync(linkedinScriptPath)) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'LinkedIn scraper script not found',
+        details: `Script ${linkedinScriptPath} does not exist` 
+      });
+    }
     
     exec(`node "${linkedinScriptPath}"`, { 
-      cwd: scraperDir 
+      cwd: scraperDir,
+      shell: '/bin/bash'  // Use bash instead of default shell
     }, (error, stdout, stderr) => {
       if (error) {
         console.error('❌ LinkedIn scraper error:', error);
