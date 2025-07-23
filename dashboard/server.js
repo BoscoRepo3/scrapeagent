@@ -32,9 +32,12 @@ const io = new Server(server, {
 const port = process.env.PORT || 3001;
 
 // Database configuration
+console.log('🔍 DATABASE_URL:', process.env.DATABASE_URL ? 'SET (length: ' + process.env.DATABASE_URL.length + ')' : 'NOT SET');
+console.log('🔍 DB Host:', process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'N/A');
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes('amazonaws') ? { rejectUnauthorized: false } : false
+  ssl: process.env.DATABASE_URL?.includes('amazonaws') || process.env.DATABASE_URL?.includes('supabase') ? { rejectUnauthorized: false } : false
 });
 
 // Email configuration
