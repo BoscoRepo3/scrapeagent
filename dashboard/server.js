@@ -880,8 +880,23 @@ app.post('/api/run/rss', async (req, res) => {
     console.log('🔍 Current working directory:', process.cwd());
     console.log('🔍 __dirname:', __dirname);
     
-    // Check if scraper directory exists
+    // Debug: List all files/directories in current working directory
     const fs = require('fs');
+    try {
+      const cwdContents = fs.readdirSync(process.cwd());
+      console.log('🔍 Contents of current working directory:', cwdContents);
+      
+      // Check if there's a scraper directory
+      const scraperExists = fs.existsSync(scraperDir);
+      console.log('🔍 Scraper directory exists?', scraperExists);
+      
+      if (scraperExists) {
+        const scraperContents = fs.readdirSync(scraperDir);
+        console.log('🔍 Contents of scraper directory:', scraperContents);
+      }
+    } catch (err) {
+      console.log('🔍 Error reading directory:', err.message);
+    }
     if (!fs.existsSync(scraperDir)) {
       return res.status(500).json({ 
         success: false, 
