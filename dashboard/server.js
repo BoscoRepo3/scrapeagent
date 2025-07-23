@@ -35,10 +35,36 @@ const port = process.env.PORT || 3001;
 console.log('🔍 DATABASE_URL:', process.env.DATABASE_URL ? 'SET (length: ' + process.env.DATABASE_URL.length + ')' : 'NOT SET');
 console.log('🔍 DB Host:', process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'N/A');
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes('amazonaws') || process.env.DATABASE_URL?.includes('supabase') ? { rejectUnauthorized: false } : false
+// Parse DATABASE_URL and create pool configuration
+let poolConfig;
+if (process.env.DATABASE_URL) {
+  const dbUrl = new URL(process.env.DATABASE_URL);
+  poolConfig = {
+    host: dbUrl.hostname,
+    port: parseInt(dbUrl.port) || 5432,
+    database: dbUrl.pathname.slice(1),
+    user: dbUrl.username,
+    password: decodeURIComponent(dbUrl.password),
+    ssl: { rejectUnauthorized: false },
+    // Force IPv4 to avoid IPv6 connectivity issues
+    family: 4
+  };
+} else {
+  poolConfig = {
+    connectionString: process.env.DATABASE_URL,
+    ssl: false
+  };
+}
+
+console.log('🔍 Pool config:', { 
+  host: poolConfig.host, 
+  port: poolConfig.port, 
+  database: poolConfig.database,
+  user: poolConfig.user,
+  family: poolConfig.family 
 });
+
+const pool = new Pool(poolConfig);
 
 // Email configuration
 const createEmailTransporter = () => {
