@@ -1,0 +1,26 @@
+{
+  "name": "scrapeagent",
+  "version": "1.0.0",
+  "description": "Complete ScrapeAgent system with dashboard and scraper",
+  "main": "dashboard/server.js",
+  "scripts": {
+    "start": "node dashboard/server.js",
+    "postinstall": "cd dashboard && npm install && cd ../scraper && npm install && npx playwright install chromium"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "moment": "^2.29.4",
+    "nodemailer": "^7.0.5",
+    "pg": "^8.11.3",
+    "socket.io": "^4.7.4"
+  },
+  "devDependencies": {
+    "csv-parser": "^3.2.0",
+    "nodemon": "^3.0.1"
+  }
+} 
