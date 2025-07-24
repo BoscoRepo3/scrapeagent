@@ -4,8 +4,10 @@ const cors = require('cors');
 const moment = require('moment');
 const path = require('path');
 const http = require('http');
+const https = require('https');
 const { Server } = require('socket.io');
 const nodemailer = require('nodemailer');
+const fetch = require('node-fetch'); // Use node-fetch for SSL agent support
 // load environment variables, use .env file if exists, otherwise use .env.example
 const fs = require('fs');
 const envPath = path.resolve(__dirname, '..', '.env');
@@ -39,13 +41,20 @@ console.log('🔍 DB Host:', process.env.DATABASE_URL ? new URL(process.env.DATA
 let poolConfig;
 if (process.env.DATABASE_URL) {
   const dbUrl = new URL(process.env.DATABASE_URL);
+  
+  // Intelligent SSL configuration based on hostname
+  const isLocalhost = dbUrl.hostname === 'localhost' || dbUrl.hostname === '127.0.0.1';
+  const sslConfig = isLocalhost ? false : { rejectUnauthorized: false };
+  
+  console.log('🔍 SSL config:', isLocalhost ? 'Disabled (localhost)' : 'Enabled (remote)');
+  
   poolConfig = {
     host: dbUrl.hostname,
     port: parseInt(dbUrl.port) || 5432,
     database: dbUrl.pathname.slice(1),
     user: dbUrl.username,
     password: decodeURIComponent(dbUrl.password),
-    ssl: { rejectUnauthorized: false },
+    ssl: sslConfig,
     // Multiple attempts to force IPv4
     family: 4,
     // Connection timeout
@@ -871,8 +880,8 @@ app.post('/api/run/rss', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and script - adjust for Railway deployment
-    const scraperDir = path.resolve(process.cwd(), 'scraper');
+    // Path to the scraper directory and script - adjust for local development
+    const scraperDir = path.resolve(process.cwd(), '..', 'scraper');
     const rssScriptPath = path.join(scraperDir, 'src', 'rss-scraper.js');
     
     console.log('🚀 Starting RSS scraper...');
@@ -950,8 +959,8 @@ app.post('/api/run/linkedin', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and mark3 LinkedIn script - adjust for Railway deployment
-    const scraperDir = path.resolve(process.cwd(), 'scraper');
+    // Path to the scraper directory and mark3 LinkedIn script - adjust for local development
+    const scraperDir = path.resolve(process.cwd(), '..', 'scraper');
     const linkedinScriptPath = path.join(scraperDir, 'src', 'mark3-linkedin-improved.js');
     
     console.log('🚀 Starting LinkedIn scraper (mark3-improved)...');
@@ -1014,8 +1023,8 @@ app.post('/api/refresh-cookie', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and cookie-helper script
-    const scraperDir = path.resolve(process.cwd(), 'scraper');
+    // Path to the scraper directory and cookie-helper script  
+    const scraperDir = path.resolve(process.cwd(), '..', 'scraper');
     const cookieHelperPath = path.join(scraperDir, 'src', 'cookie-helper.js');
     
     console.log('🍪 Starting LinkedIn Cookie refresh...');
@@ -1334,7 +1343,7 @@ app.post('/api/export/ggai/api', async (req, res) => {
 
     // GGAI API configuration
     const ggaiConfig = {
-      baseURL: process.env.GGAI_API_URL || 'https://api.aplexi.ai',
+      baseURL: process.env.GGAI_API_URL || 'https://api.ggai.com',
       clientUUID: process.env.GG_CLIENT_UUID,
       apiKey: process.env.GG_API_KEY,
       defaultChannelId: process.env.GG_DEFAULT_CHANNEL_ID || 'scrapeagent',
@@ -1360,6 +1369,9 @@ app.post('/api/export/ggai/api', async (req, res) => {
         }
       });
     }
+
+    // Re-enabled GGAI export functionality with SSL/TLS fix
+    console.log('✅ GGAI API enabled with SSL/TLS fix');
 
     console.log('🚀 start sending data to GGAI API...');
     console.log(`📊 total ${result.rows.length} approved data`);
@@ -1458,7 +1470,9 @@ app.post('/api/export/ggai/api', async (req, res) => {
         console.log(`🔍 Client UUID: ${ggaiConfig.clientUUID}`);
         console.log(`🔍 API Key length: ${ggaiConfig.apiKey ? ggaiConfig.apiKey.length : 'N/A'}`);
         
-        const ggaiResponse = await fetch(`${ggaiConfig.baseURL}/artifact/`, {
+        // Create appropriate agent based on protocol
+        const isHttps = ggaiConfig.baseURL.startsWith('https:');
+        let fetchOptions = {
           method: 'POST',
           headers: {
             'X-CLIENT-UUID': ggaiConfig.clientUUID,
@@ -1466,21 +1480,48 @@ app.post('/api/export/ggai/api', async (req, res) => {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify(artifactPayload)
-        });
+        };
+        
+        // Only add HTTPS agent for HTTPS URLs
+        if (isHttps) {
+          console.log('🔒 Using HTTPS with SSL bypass');
+          const agent = new https.Agent({
+            rejectUnauthorized: false, // Ignore SSL certificate errors
+            maxVersion: 'TLSv1.3',
+            minVersion: 'TLSv1.2'
+          });
+          fetchOptions.agent = agent;
+        } else {
+          console.log('🌐 Using HTTP connection');
+        }
+        
+        const ggaiResponse = await fetch(`${ggaiConfig.baseURL}/artifact/`, fetchOptions);
 
         if (ggaiResponse.ok) {
           const ggaiResult = await ggaiResponse.json();
           successCount++;
           console.log(`✅ send artifact ${row.id} to GGAI (type: ${artifactType}, UUID: ${ggaiResult.uuid})`);
         } else {
+          errorCount++;
           let errorText;
+          
+          // Clone response to avoid "body used already" error
+          const responseClone = ggaiResponse.clone();
+          
           try {
+            // Try to parse as JSON first
             const errorJson = await ggaiResponse.json();
             errorText = JSON.stringify(errorJson);
-          } catch {
-            errorText = await ggaiResponse.text();
+          } catch (jsonError) {
+            try {
+              // If JSON parsing fails, get as text from cloned response
+              errorText = await responseClone.text();
+            } catch (textError) {
+              // If both fail, use status text
+              errorText = ggaiResponse.statusText || 'Unknown error';
+            }
           }
-          errorCount++;
+          
           const errorMsg = `HTTP ${ggaiResponse.status}: ${errorText.substring(0, 500)}`;
           errors.push({ artifact_id: row.id, error: errorMsg });
           console.error(`❌ send artifact ${row.id} failed: ${errorMsg}`);

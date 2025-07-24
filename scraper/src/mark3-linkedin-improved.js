@@ -15,19 +15,18 @@ class ImprovedLinkedInScraper {
     try {
       logger.info("🚀 improved linkedin scraper init...");      
 
+      // Use headless mode for production, allow override for debugging
       const headless = process.env.BROWSER_HEADLESS !== "false";
       this.browser = await chromium.launch({
         headless: headless,
-        slowMo: 200, // slower actions, more human-like behavior
+        slowMo: 100, // faster, less waiting
+        timeout: 30000, // reduced timeout
         args: [
           '--no-sandbox',
           '--disable-setuid-sandbox',
           '--disable-dev-shm-usage',
-          '--disable-accelerated-2d-canvas',
-          '--no-first-run',
-          '--no-zygote',
-          '--single-process', // <- this is important for Railway/container environments
-          '--disable-gpu'
+          '--disable-gpu',
+          '--no-first-run'
         ]
       });
 
@@ -38,14 +37,28 @@ class ImprovedLinkedInScraper {
         extraHTTPHeaders: {
           "Accept-Language": "en-US,en;q=0.9",
         },
+        ignoreHTTPSErrors: true, // Ignore SSL certificate errors
+        javaScriptEnabled: true,
       });
 
       this.page = await this.context.newPage();
-      this.page.setDefaultTimeout(30000);
+      
+      // Set various timeouts
+      this.page.setDefaultTimeout(45000); // Increase default timeout
+      this.page.setDefaultNavigationTimeout(45000); // Navigation timeout
+      
+      // Add error handlers to prevent unexpected closure
+      this.page.on('pageerror', (error) => {
+        logger.warn('⚠️ Page error detected:', error.message);
+      });
+      
+      this.page.on('requestfailed', (request) => {
+        logger.warn('⚠️ Request failed:', request.url(), request.failure()?.errorText);
+      });
 
       logger.info("✅ improved linkedin scraper init success");
     } catch (error) {
-      logger.error("❌ improved linkedin scraper init failed:", error);
+      logger.error("❌ improved linkedin scraper init failed:", error.message || String(error));
       throw error;
     }
   }
@@ -59,12 +72,15 @@ class ImprovedLinkedInScraper {
         const cookies = JSON.parse(this.config.cookie);
         await this.context.addCookies(cookies);
 
+        logger.info("🔄 navigating to LinkedIn feed with cookies...");
+        
         await this.page.goto("https://www.linkedin.com/feed/", {
           waitUntil: "domcontentloaded",
-          timeout: 30000,
+          timeout: 45000, // Increased timeout
         });
 
-        await this.page.waitForTimeout(3000);
+        logger.info("✅ page navigation completed, checking login status...");
+        await this.page.waitForTimeout(1500); // reduced wait time
         
         // 检测是否在 "Welcome Back" 页面
         const isWelcomeBackPage = await this.page.evaluate(() => {
@@ -92,7 +108,7 @@ class ImprovedLinkedInScraper {
           logger.info("📸 save welcome back page screenshot: debug-welcome-back.png");
           
           // 等待页面完全加载
-          await this.page.waitForTimeout(2000);
+          await this.page.waitForTimeout(1000); // reduced wait time
           
           // 尝试多种方法找到并点击第一个账号
           let clickSuccess = false;
@@ -209,7 +225,7 @@ class ImprovedLinkedInScraper {
           }
 
           // wait for page jump
-          await this.page.waitForTimeout(3000);
+          await this.page.waitForTimeout(1500); // reduced wait time
         }
         
         // check if login success
@@ -227,7 +243,7 @@ class ImprovedLinkedInScraper {
         }
         
       } catch (error) {
-        logger.warn("⚠️ cookie login error:", error.message);
+        logger.warn("⚠️ cookie login error:", error.message || error.toString() || 'Unknown error');
         logger.info("🔄 falling back to username/password login...");
       }
     }
@@ -235,12 +251,20 @@ class ImprovedLinkedInScraper {
     // 如果cookie登录失败，使用用户名密码登录
     try {
       logger.info("🔑 try to login with username and password...");
+      
+      // Check if browser/page is still alive
+      if (!this.page || this.page.isClosed()) {
+        throw new Error('Page has been closed, cannot proceed with login');
+      }
+      
+      logger.info("🔄 navigating to LinkedIn login page...");
       await this.page.goto("https://www.linkedin.com/login", {
-        waitUntil: "domcontentloaded",
-        timeout: 30000,
+        waitUntil: "domcontentloaded", 
+        timeout: 45000, // Increased timeout
       });
 
-      await this.page.waitForTimeout(2000);
+      logger.info("✅ login page loaded, waiting for elements...");
+      await this.page.waitForTimeout(3000); // Increased wait time
       
       // 调试：截图并检查页面内容
       await this.page.screenshot({ path: 'debug-login-page.png', fullPage: true });
@@ -306,15 +330,33 @@ class ImprovedLinkedInScraper {
       logger.info(`🔍 using username selector: ${usernameSelector}`);
       logger.info(`🔍 using password selector: ${passwordSelector}`);
       
+      // Fill username and password with error checking
+      logger.info("🔄 filling username...");
       await this.page.fill(usernameSelector, this.config.username);
+      await this.page.waitForTimeout(500);
+      
+      logger.info("🔄 filling password...");
       await this.page.fill(passwordSelector, this.config.password);
+      await this.page.waitForTimeout(500);
+      
+      logger.info("🔄 clicking submit button...");
       await this.page.click('button[type="submit"]');
 
-      await this.page.waitForTimeout(5000);
-      logger.info("✅ login with username and password success");
+      logger.info("⏳ waiting for login to complete...");
+      await this.page.waitForTimeout(8000); // Increased wait time for login
+      
+      // Verify we're still on a valid page
+      try {
+        const currentUrl = this.page.url();
+        logger.info(`🔍 login completed, current page: ${currentUrl}`);
+      } catch (urlError) {
+        logger.warn("⚠️ unable to get current URL, page may have issues");
+      }
+      
+      logger.info("✅ login with username and password completed");
 
     } catch (error) {
-      logger.error("❌ login failed:", error);
+      logger.error("❌ login failed:", error.message || String(error));
       throw error;
     }
   }
@@ -1139,8 +1181,8 @@ async function main() {
 
     logger.info("✅ improved linkedin scraper task completed!");
   } catch (error) {
-    logger.error("❌ improved linkedin scraper task failed:", error);
-    logger.error("❌ Error details:", error.stack);
+    logger.error("❌ improved linkedin scraper task failed:", error.message || String(error));
+    logger.error("❌ Error details:", error.stack || 'No stack trace available');
   } finally {
     logger.info("🔄 Cleaning up resources...");
     await scraper.close();
