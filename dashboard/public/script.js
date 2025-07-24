@@ -1501,6 +1501,44 @@ class Dashboard {
         }
     }
 
+    // Refresh LinkedIn Cookie
+    async refreshLinkedInCookie() {
+        try {
+            const button = document.getElementById('refreshCookieBtn');
+            const originalText = button.innerHTML;
+            
+            // Disable button and show loading
+            button.disabled = true;
+            button.innerHTML = '<span class="material-icons rotating">refresh</span> Updating Cookie...';
+            
+            // Show patience message
+            this.showInfo('LinkedIn Cookie update started! This may take up to 30 seconds, please be patient...');
+            
+            const response = await fetch('/api/refresh-cookie', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                this.showSuccess(`✅ LinkedIn Cookie updated successfully!`);
+            } else {
+                this.showError(`❌ Failed to update LinkedIn Cookie: ${result.error}`);
+            }
+        } catch (error) {
+            console.error('Cookie refresh error:', error);
+            this.showError('❌ Failed to refresh LinkedIn Cookie');
+        } finally {
+            // Re-enable button
+            const button = document.getElementById('refreshCookieBtn');
+            button.disabled = false;
+            button.innerHTML = '<span class="material-icons">refresh</span> Update LinkedIn Cookie';
+        }
+    }
+
     // Show GGAI email integration information
     showGGAIEmailInfo(data) {
         const modal = document.getElementById('detailModal');

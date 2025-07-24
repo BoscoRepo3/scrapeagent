@@ -39,9 +39,26 @@ class LinkedInCookieHelper {
 
   async init() {
     logger.info('Initializing browser...');
+    
+    // Detect if running in container environment (Railway, Docker, etc.)
+    const isContainer = process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT || process.env.DOCKER_ENV;
+    const headless = isContainer || process.env.BROWSER_HEADLESS !== "false";
+    
+    logger.info(`🔍 Container environment: ${isContainer}, Headless mode: ${headless}`);
+    
     this.browser = await chromium.launch({
-      headless: false, // Set to false to observe login process
-      devtools: false
+      headless: headless,
+      devtools: false,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-accelerated-2d-canvas',
+        '--no-first-run',
+        '--no-zygote',
+        '--single-process', // <- this is important for Railway/container environments
+        '--disable-gpu'
+      ]
     });
     
     this.context = await this.browser.newContext({

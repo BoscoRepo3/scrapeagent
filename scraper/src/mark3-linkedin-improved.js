@@ -264,7 +264,10 @@ class ImprovedLinkedInScraper {
       });
       
       logger.info(`🔍 username input box exists: ${!!usernameExists}`);
-      logger.info(`🔍 all input boxes on page:`, JSON.stringify(alternativeSelectors, null, 2));
+      logger.info(`🔍 all input boxes on page: ${alternativeSelectors.length} inputs found`);
+      
+      let usernameSelector = 'input#username';
+      let passwordSelector = 'input#password';
       
       if (usernameExists) {
         await this.page.waitForSelector('input#username', { timeout: 10000 });
@@ -283,6 +286,7 @@ class ImprovedLinkedInScraper {
           const element = await this.page.$(selector);
           if (element) {
             foundSelector = selector;
+            usernameSelector = selector;
             logger.info(`✅ find alternative username input box: ${selector}`);
             break;
           }
@@ -291,10 +295,19 @@ class ImprovedLinkedInScraper {
         if (!foundSelector) {
           throw new Error('cannot find username input box, maybe need manual operation or page structure changed');
         }
+        
+        // 也尝试找到对应的密码输入框
+        const passwordElement = await this.page.$('input[type="password"]');
+        if (passwordElement) {
+          passwordSelector = 'input[type="password"]';
+        }
       }
 
-      await this.page.fill('input#username', this.config.username);
-      await this.page.fill('input#password', this.config.password);
+      logger.info(`🔍 using username selector: ${usernameSelector}`);
+      logger.info(`🔍 using password selector: ${passwordSelector}`);
+      
+      await this.page.fill(usernameSelector, this.config.username);
+      await this.page.fill(passwordSelector, this.config.password);
       await this.page.click('button[type="submit"]');
 
       await this.page.waitForTimeout(5000);

@@ -1008,6 +1008,68 @@ app.post('/api/run/linkedin', async (req, res) => {
   }
 });
 
+// Refresh LinkedIn Cookie endpoint
+app.post('/api/refresh-cookie', async (req, res) => {
+  try {
+    const { exec } = require('child_process');
+    const path = require('path');
+    
+    // Path to the scraper directory and cookie-helper script
+    const scraperDir = path.resolve(process.cwd(), 'scraper');
+    const cookieHelperPath = path.join(scraperDir, 'src', 'cookie-helper.js');
+    
+    console.log('🍪 Starting LinkedIn Cookie refresh...');
+    console.log('📁 Working directory:', scraperDir);
+    console.log('📄 Script path:', cookieHelperPath);
+    
+    // Check if scraper directory exists
+    const fs = require('fs');
+    if (!fs.existsSync(scraperDir)) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Scraper directory not found',
+        details: `Directory ${scraperDir} does not exist` 
+      });
+    }
+    
+    if (!fs.existsSync(cookieHelperPath)) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Cookie helper script not found',
+        details: `Script ${cookieHelperPath} does not exist` 
+      });
+    }
+    
+    exec(`node "${cookieHelperPath}"`, { 
+      cwd: scraperDir,
+      shell: '/bin/bash'  // Use bash instead of default shell
+    }, (error, stdout, stderr) => {
+      if (error) {
+        console.error('❌ Cookie refresh error:', error);
+        return res.status(500).json({ 
+          success: false, 
+          error: 'Failed to refresh LinkedIn Cookie',
+          details: error.message 
+        });
+      }
+      
+      if (stderr) {
+        console.warn('⚠️ Cookie refresh warnings:', stderr);
+      }
+      
+      console.log('✅ LinkedIn Cookie refresh completed:', stdout);
+      res.json({ 
+        success: true, 
+        message: 'LinkedIn Cookie refreshed successfully',
+        output: stdout 
+      });
+    });
+  } catch (err) {
+    console.error('❌ Error refreshing LinkedIn Cookie:', err);
+    res.status(500).json({ error: 'Failed to refresh LinkedIn Cookie', details: err.message });
+  }
+});
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({ 
@@ -1281,12 +1343,20 @@ app.post('/api/export/ggai/api', async (req, res) => {
 
     // Validate required configuration
     if (!ggaiConfig.clientUUID || !ggaiConfig.apiKey) {
-      return res.status(500).json({ 
-        error: 'GGAI API configuration missing', 
-        details: 'Please set GG_CLIENT_UUID and GG_API_KEY in your .env file. Contact GGAI team to get these credentials.',
+      console.log('⚠️ GGAI API configuration not set, skipping export');
+      return res.json({ 
+        success: true,
+        message: 'GGAI API export skipped - configuration not provided',
+        details: 'Set GG_CLIENT_UUID and GG_API_KEY in your .env file to enable GGAI integration.',
+        skipped: true,
         missingVars: {
-          GG_CLIENT_UUID: !ggaiConfig.clientUUID ? 'missing' : 'present',
-          GG_API_KEY: !ggaiConfig.apiKey ? 'missing' : 'present'
+          GG_CLIENT_UUID: !ggaiConfig.clientUUID ? 'not set' : 'present',
+          GG_API_KEY: !ggaiConfig.apiKey ? 'not set' : 'present'
+        },
+        summary: {
+          successCount: 0,
+          errorCount: 0,
+          totalCount: 0
         }
       });
     }
