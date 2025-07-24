@@ -881,40 +881,38 @@ app.post('/api/run/rss', async (req, res) => {
     const path = require('path');
     
     // Path to the scraper directory and script - adjust for local development
-    const scraperDir = path.resolve(process.cwd(), '..', 'scraper');
-    const rssScriptPath = path.join(scraperDir, 'src', 'rss-scraper.js');
+    // Smart path detection for scraper directory
+const fs = require('fs');
+let scraperDir;
+
+const possibleScraperPaths = [
+  path.resolve(process.cwd(), 'scraper'),        // If running from project root
+  path.resolve(process.cwd(), '..', 'scraper'),  // If running from dashboard directory
+  path.resolve(__dirname, '..', 'scraper')       // Relative to this server.js file
+];
+
+for (const testPath of possibleScraperPaths) {
+  if (fs.existsSync(testPath)) {
+    scraperDir = testPath;
+    break;
+  }
+}
+
+if (!scraperDir) {
+  return res.status(500).json({ 
+    success: false, 
+    error: 'Scraper directory not found',
+    details: `Tried paths: ${possibleScraperPaths.join(', ')}` 
+  });
+}
+
+const rssScriptPath = path.join(scraperDir, 'src', 'rss-scraper.js');
     
     console.log('🚀 Starting RSS scraper...');
     console.log('📁 Working directory:', scraperDir);
     console.log('📄 Script path:', rssScriptPath);
-    console.log('🔍 Current working directory:', process.cwd());
-    console.log('🔍 __dirname:', __dirname);
     
-    // Debug: List all files/directories in current working directory
-    const fs = require('fs');
-    try {
-      const cwdContents = fs.readdirSync(process.cwd());
-      console.log('🔍 Contents of current working directory:', cwdContents);
-      
-      // Check if there's a scraper directory
-      const scraperExists = fs.existsSync(scraperDir);
-      console.log('🔍 Scraper directory exists?', scraperExists);
-      
-      if (scraperExists) {
-        const scraperContents = fs.readdirSync(scraperDir);
-        console.log('🔍 Contents of scraper directory:', scraperContents);
-      }
-    } catch (err) {
-      console.log('🔍 Error reading directory:', err.message);
-    }
-    if (!fs.existsSync(scraperDir)) {
-      return res.status(500).json({ 
-        success: false, 
-        error: 'Scraper directory not found',
-        details: `Directory ${scraperDir} does not exist` 
-      });
-    }
-    
+    // Check if RSS script exists
     if (!fs.existsSync(rssScriptPath)) {
       return res.status(500).json({ 
         success: false, 
@@ -959,8 +957,32 @@ app.post('/api/run/linkedin', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and mark3 LinkedIn script - adjust for local development
-    const scraperDir = path.resolve(process.cwd(), '..', 'scraper');
+    // Path to the scraper directory and mark3 LinkedIn script - smart path detection
+    const fs = require('fs');
+    let scraperDir;
+    
+    // Try different possible paths for scraper directory
+    const possibleScraperPaths = [
+      path.resolve(process.cwd(), 'scraper'),        // If running from project root
+      path.resolve(process.cwd(), '..', 'scraper'),  // If running from dashboard directory
+      path.resolve(__dirname, '..', 'scraper')       // Relative to this server.js file
+    ];
+    
+    for (const testPath of possibleScraperPaths) {
+      if (fs.existsSync(testPath)) {
+        scraperDir = testPath;
+        break;
+      }
+    }
+    
+    if (!scraperDir) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Scraper directory not found',
+        details: `Tried paths: ${possibleScraperPaths.join(', ')}` 
+      });
+    }
+    
     const linkedinScriptPath = path.join(scraperDir, 'src', 'mark3-linkedin-improved.js');
     
     console.log('🚀 Starting LinkedIn scraper (mark3-improved)...');
@@ -969,16 +991,7 @@ app.post('/api/run/linkedin', async (req, res) => {
     console.log('🔍 Current working directory:', process.cwd());
     console.log('🔍 __dirname:', __dirname);
     
-    // Check if scraper directory exists
-    const fs = require('fs');
-    if (!fs.existsSync(scraperDir)) {
-      return res.status(500).json({ 
-        success: false, 
-        error: 'Scraper directory not found',
-        details: `Directory ${scraperDir} does not exist` 
-      });
-    }
-    
+    // Check if LinkedIn script exists
     if (!fs.existsSync(linkedinScriptPath)) {
       return res.status(500).json({ 
         success: false, 
@@ -1023,24 +1036,38 @@ app.post('/api/refresh-cookie', async (req, res) => {
     const { exec } = require('child_process');
     const path = require('path');
     
-    // Path to the scraper directory and cookie-helper script  
-    const scraperDir = path.resolve(process.cwd(), '..', 'scraper');
+    // Smart path detection for scraper directory
+    const fs = require('fs');
+    let scraperDir;
+    
+    const possibleScraperPaths = [
+      path.resolve(process.cwd(), 'scraper'),        // If running from project root
+      path.resolve(process.cwd(), '..', 'scraper'),  // If running from dashboard directory
+      path.resolve(__dirname, '..', 'scraper')       // Relative to this server.js file
+    ];
+    
+    for (const testPath of possibleScraperPaths) {
+      if (fs.existsSync(testPath)) {
+        scraperDir = testPath;
+        break;
+      }
+    }
+    
+    if (!scraperDir) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Scraper directory not found',
+        details: `Tried paths: ${possibleScraperPaths.join(', ')}` 
+      });
+    }
+    
     const cookieHelperPath = path.join(scraperDir, 'src', 'cookie-helper.js');
     
     console.log('🍪 Starting LinkedIn Cookie refresh...');
     console.log('📁 Working directory:', scraperDir);
     console.log('📄 Script path:', cookieHelperPath);
     
-    // Check if scraper directory exists
-    const fs = require('fs');
-    if (!fs.existsSync(scraperDir)) {
-      return res.status(500).json({ 
-        success: false, 
-        error: 'Scraper directory not found',
-        details: `Directory ${scraperDir} does not exist` 
-      });
-    }
-    
+    // Check if cookie helper script exists
     if (!fs.existsSync(cookieHelperPath)) {
       return res.status(500).json({ 
         success: false, 
