@@ -5,7 +5,31 @@ const dotenv = require('dotenv');
 
 // Correctly load environment variables - need to specify the correct path
 const envPath = path.resolve(__dirname, '..', '..', '.env');
-dotenv.config({ path: envPath });
+console.log('🔍 Loading .env from:', envPath);
+console.log('🔍 .env file exists:', fs.existsSync(envPath));
+
+// Try multiple possible .env locations
+const possibleEnvPaths = [
+  envPath,                                              // Standard: scraper/src/../../.env
+  path.resolve(__dirname, '..', '.env'),                // One level up: scraper/.env
+  path.resolve(process.cwd(), '.env'),                  // Current working directory
+  path.resolve(__dirname, '..', '..', 'scrapeagent-main', '.env')  // Alternative path
+];
+
+let envLoaded = false;
+for (const testPath of possibleEnvPaths) {
+  if (fs.existsSync(testPath)) {
+    console.log('✅ Found .env file at:', testPath);
+    dotenv.config({ path: testPath });
+    envLoaded = true;
+    break;
+  }
+}
+
+if (!envLoaded) {
+  console.warn('⚠️ No .env file found, using system environment variables');
+  dotenv.config(); // Load from system environment
+}
 
 // Load selector configuration
 const selectorsPath = path.join(__dirname, '..', '..', 'config', 'selectors.yml');

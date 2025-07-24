@@ -1453,7 +1453,11 @@ app.post('/api/export/ggai/api', async (req, res) => {
           throw new Error('Missing required user_id or channel_id');
         }
 
-        // Send to GGAI API
+        // Send to GGAI API with improved error handling and debugging
+        console.log(`🔍 Sending to GGAI API: ${ggaiConfig.baseURL}/artifact/`);
+        console.log(`🔍 Client UUID: ${ggaiConfig.clientUUID}`);
+        console.log(`🔍 API Key length: ${ggaiConfig.apiKey ? ggaiConfig.apiKey.length : 'N/A'}`);
+        
         const ggaiResponse = await fetch(`${ggaiConfig.baseURL}/artifact/`, {
           method: 'POST',
           headers: {

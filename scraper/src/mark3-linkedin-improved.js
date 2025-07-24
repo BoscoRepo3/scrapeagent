@@ -1109,16 +1109,30 @@ async function saveImprovedPost(post) {
 }
 
 async function main() {
+  logger.info("🚀 Starting main function...");
+  
+  logger.info("📝 Creating scraper instance...");
   const scraper = new ImprovedLinkedInScraper(linkedinConfig);
+  logger.info("✅ Scraper instance created successfully");
 
   try {
+    logger.info("🔍 Step 1: Testing database connection...");
     await db.testConnection();
+    logger.info("✅ Database connection successful");
+
+    logger.info("🔍 Step 2: Initializing browser...");
     await scraper.init();
+    logger.info("✅ Browser initialization successful");
+
+    logger.info("🔍 Step 3: Logging in to LinkedIn...");
     await scraper.loginWithCookieOrCredentials();
+    logger.info("✅ LinkedIn login successful");
 
+    logger.info("🔍 Step 4: Scraping LinkedIn posts...");
     const posts = await scraper.scrapeImprovedPosts(20);
+    logger.info(`✅ Scraped ${posts.length} posts successfully`);
 
-    logger.info("save improved linkedin scraper data to database...");
+    logger.info("🔍 Step 5: Saving data to database...");
     for (const post of posts) {
       await saveImprovedPost(post);
     }
@@ -1126,8 +1140,11 @@ async function main() {
     logger.info("✅ improved linkedin scraper task completed!");
   } catch (error) {
     logger.error("❌ improved linkedin scraper task failed:", error);
+    logger.error("❌ Error details:", error.stack);
   } finally {
+    logger.info("🔄 Cleaning up resources...");
     await scraper.close();
+    logger.info("✅ Cleanup completed");
   }
 }
 

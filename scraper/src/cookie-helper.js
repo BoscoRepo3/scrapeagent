@@ -167,10 +167,29 @@ class LinkedInCookieHelper {
       fs.writeFileSync(envFilePath, `LI_COOKIE_DEV=${envCookieStr}`);
       logger.info(`Environment variable format saved to: ${envFilePath}`);
       
-      // auto update main .env file
+      // auto update main .env file - try multiple possible locations
       try {
-        const mainEnvPath = path.join(__dirname, '..', '..', '.env');
-        if (fs.existsSync(mainEnvPath)) {
+        const possibleEnvPaths = [
+          path.join(__dirname, '..', '..', '.env'),           // Standard: scraper/src/../../.env
+          path.join(process.cwd(), '.env'),                   // Current working directory: .env
+          path.resolve(process.cwd(), '.env'),                // Absolute current working directory
+          path.join(__dirname, '..', '.env'),                 // One level up: scraper/.env
+          '/app/.env'                                         // Railway container absolute path
+        ];
+        
+        logger.info('🔍 Searching for .env file in multiple locations...');
+        
+        let mainEnvPath = null;
+        for (const envPath of possibleEnvPaths) {
+          logger.info(`🔍 Checking: ${envPath}`);
+          if (fs.existsSync(envPath)) {
+            mainEnvPath = envPath;
+            logger.info(`✅ Found .env file at: ${envPath}`);
+            break;
+          }
+        }
+        
+        if (mainEnvPath) {
           let envFileContent = fs.readFileSync(mainEnvPath, 'utf8');
           
           // find and replace LI_COOKIE_DEV line
@@ -190,7 +209,11 @@ class LinkedInCookieHelper {
           fs.writeFileSync(mainEnvPath, envFileContent);
           logger.info(`✅ Main .env file updated: ${mainEnvPath}`);
         } else {
-          logger.warn('⚠️ Main .env file not found, skipping auto-update');
+          logger.warn('⚠️ Main .env file not found in any expected location, skipping auto-update');
+          logger.info('📍 Searched locations:');
+          possibleEnvPaths.forEach(envPath => {
+            logger.info(`   - ${envPath}`);
+          });
         }
       } catch (error) {
         logger.error('❌ Failed to update main .env file:', error.message);
