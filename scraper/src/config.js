@@ -13,6 +13,7 @@ const possibleEnvPaths = [
   envPath,                                              // Standard: scraper/src/../../.env
   path.resolve(__dirname, '..', '.env'),                // One level up: scraper/.env
   path.resolve(process.cwd(), '.env'),                  // Current working directory
+  '/app/.env',                                          // Railway deployment environment
   path.resolve(__dirname, '..', '..', 'scrapeagent-main', '.env')  // Alternative path
 ];
 

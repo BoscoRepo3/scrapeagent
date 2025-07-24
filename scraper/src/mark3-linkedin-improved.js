@@ -679,7 +679,7 @@ class ImprovedLinkedInScraper {
       return finalTimestamp;
       
     } catch (error) {
-      logger.error("❌ error extracting timestamp:", error);
+      logger.error("❌ error extracting timestamp:", error.message || String(error));
       return new Date().toISOString();
     }
   }
@@ -741,7 +741,7 @@ class ImprovedLinkedInScraper {
       }
       
     } catch (error) {
-      logger.error("❌ parse timestamp failed:", error);
+      logger.error("❌ parse timestamp failed:", error.message || String(error));
     }
     
     // 如果所有方法都失败，返回当前时间
@@ -819,7 +819,7 @@ class ImprovedLinkedInScraper {
       return Math.round(score * 1000) / 1000; // 保留3位小数
       
     } catch (error) {
-      logger.error("❌ error calculating relevance score:", error);
+      logger.error("❌ error calculating relevance score:", error.message || String(error));
       return 0.5; // 默认分数
     }
   }
@@ -934,7 +934,7 @@ class ImprovedLinkedInScraper {
       return mentionData;
 
     } catch (error) {
-      logger.error("❌ error extracting mentions and links:", error);
+      logger.error("❌ error extracting mentions and links:", error.message || String(error));
       return {
         mentions: [],
         linkedPosts: [],
@@ -1075,7 +1075,7 @@ class ImprovedLinkedInScraper {
           logger.info(`✅ success extract: ${author} - ${content.substring(0, 50)}...${mentionInfo} [score: ${relevanceScore}]`);
 
         } catch (error) {
-          logger.error(`❌ process ${i + 1} post failed:`, error);
+          logger.error(`❌ process ${i + 1} post failed:`, error.message || String(error));
         }
 
         // pause after processing a few posts
@@ -1087,7 +1087,7 @@ class ImprovedLinkedInScraper {
       logger.info(`🎉 improved linkedin scraper completed, total ${scrapedPosts.length} posts`);
       return scrapedPosts;
     } catch (error) {
-      logger.error("❌ improved linkedin scraper failed:", error);
+      logger.error("❌ improved linkedin scraper failed:", error.message || String(error));
       throw error;
     }
   }
