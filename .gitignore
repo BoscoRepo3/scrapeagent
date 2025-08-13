@@ -1,26 +1,26 @@
-# 依赖包
+# dependencies  
 node_modules/
 
-# 日志文件
+# logs
 logs/
 *.log
 
-# 环境变量
+# env
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
 
-# LinkedIn 敏感文件
+# LinkedIn sensitive files
 scraper/linkedin-cookie.env
 scraper/cookies.json
 
-# Supabase 临时文件
+# Supabase temp files
 supabase/.temp/
 .supabase/
 
-# macOS 系统文件
+# macOS system files
 .DS_Store
 .DS_Store?
 ._*
@@ -29,44 +29,44 @@ supabase/.temp/
 ehthumbs.db
 Thumbs.db
 
-# 调试文件
+# debug files
 debug/
 *.debug
 
-# 临时文件
+# temp files
 temp/
 tmp/
 *.tmp
 
-# 编辑器文件
+# editor files
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# 包管理器文件
+# package manager files
 package-lock.json
 yarn.lock
 
-# 数据库相关
+# database related
 *.db
 *.sqlite
 
-# 配置文件备份
+# config files backup
 *.bak
 *.orig
 
-# 测试覆盖率
+# test coverage
 coverage/
 
-# 构建输出
+# build output
 build/
 dist/ 
 .next/
 out/
 
-# Next.js 相关
+# Next.js related
 .next/
 .vercel
 *.tsbuildinfo
@@ -80,6 +80,6 @@ next-env.d.ts
 /playwright-report/
 /playwright/.cache/
 
-# 截图和调试文件
+# screenshots and debug files
 debug-*.png
 *.screenshot.png 

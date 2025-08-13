@@ -1,56 +1,56 @@
-# 归档文件说明
+#Archive file description
 
-这个 `archived` 目录包含了项目中的非必要文件，这些文件已经从主要工作目录中移动过来以保持项目整洁。
+This' archived 'directory contains non essential files in the project that have been moved from the main working directory to keep the project tidy.
 
-## 目录结构
+##Directory Structure
 
-### 📁 tests/
-包含所有测试文件：
-- `test-ggai-integration.js` - GGAI 集成测试
-- `test-time-parsing.js` - 时间解析测试
-- `test-rss.js` - RSS 功能测试
-- `test-db.js` - 数据库连接测试
-- `test-email.js` - 邮件功能测试
-- `test-csv-api.js` - CSV API 测试
-- `create-temp-email-test.js` - 临时邮件测试
+###  📁  tests/
+Includes all test files:
+-Test-ggai integration. js - GGAI integration testing
+-` test time parsing. js ` - Time parsing test
+-` test rss. js ` - RSS Function Test
+-` test-db. js ` - Database Connection Test
+-Test email. js - Email Function Test
+-` test-csv-api.js ` - CSV API testing
+-` create temp email test. js ` - Temporary email test
 
-### 📁 debug/
-包含调试和开发工具文件：
-- `debug-timestamp-improved.js` - 时间戳调试（改进版）
-- `debug-timestamp.js` - 时间戳调试（原版）
-- `debug-selectors.js` - 选择器调试
-- `comprehensive-debug.js` - 综合调试工具
+###  📁  debug/
+Includes debugging and development tool files:
+-` debug timestamp improved. js ` - timestamp debugging (improved version)
+-` debug timestamp. js ` - Timestamp debugging (original version)
+-` debug-select. js ` - selector debugging
+-` comprehensive debug. js ` - comprehensive debugging tool
 
-### 📁 old-versions/
-包含历史版本的 LinkedIn 爬虫实现：
-- `mark2-linkedin-normal.js` - LinkedIn 爬虫 v2
-- `mark3-linkedin-improved.js` - LinkedIn 爬虫 v3（改进版）
-- `mark4-linkedin-relationship.js` - LinkedIn 爬虫 v4（关系版）
-- `enhanced-linkedin-with-relationships.js` - 增强版关系爬虫
-- `improved-linkedin-with-relationships.js` - 改进版关系爬虫
+###  📁  old-versions/
+Implementation of LinkedIn crawler with historical versions:
+-Mark2-linkedin-normal.js - LinkedIn crawler v2
+-Mark3-linkedin-improved.js - LinkedIn Crawler v3 (Improved Version)
+-Mark4-linkedin-relationship. js - LinkedIn crawler v4 (relational version)
+-Enhanced linkedin-with-relateships.js - Enhanced Relationship Crawler
+-Improved linked with relational ships. js - Improved version of relational crawler
 
-### 📁 utils/
-包含工具和管理脚本：
-- `cleanup-self-mentions.js` - 清理自我提及脚本
-- `reset-linkedin-data.js` - 重置 LinkedIn 数据
-- `view-relationships.js` - 查看关系数据
-- `view-detail.sh` - 查看详细信息
-- `view-data.sh` - 查看数据脚本
+###  📁  utils/
+Includes tools and management scripts:
+-` cleanup-sel-mentions.js ` - Clean up self mention script
+-Reset LinkedIn data. js - Reset LinkedIn data
+-` view-relationships. js ` - View relational data
+-View detail. sh - View detailed information
+-View data. sh - View data script
 
-## 使用说明
+##Instructions for use
 
-这些文件已经被移动到这里是因为：
-1. 它们不是项目日常运行所必需的
-2. 它们是测试、调试或历史版本文件
-3. 保留它们是为了调试或参考目的
+These files have been moved here because:
+They are not necessary for the daily operation of the project
+2. They are testing, debugging, or historical version files
+3. Keep them for debugging or reference purposes
 
-如果您需要使用这些文件，可以从相应的子目录中找到它们。
+If you need to use these files, you can find them from the corresponding subdirectories.
 
-## 当前活跃的脚本
+##Currently active scripts
 
-项目中仍在使用的脚本位于：
-- `scraper/scripts/promotion-script.js` - 推广脚本
-- `scraper/scripts/start-rss-scheduler.sh` - RSS 调度器启动脚本
-- `scraper/scripts/selector-updater.js` - 选择器更新工具
-- `scraper/scripts/project-status.sh` - 项目状态检查
-- `scraper/scripts/quick-start.sh` - 快速启动脚本 
+The scripts still in use in the project are located at:
+-Scraper/scripts/promotion-script. js - Promotion script
+-Scraper/scripts/start rss-scheduler. sh - RSS scheduler startup script
+-Scraper/scripts/selector updater. js - selector update tool
+-Scraper/scripts/project-status. sh - Project status check
+-Scraper/scripts/quick start. sh - Quick Start Script

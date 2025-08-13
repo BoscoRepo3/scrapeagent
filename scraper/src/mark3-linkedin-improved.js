@@ -2,6 +2,8 @@ const { chromium } = require("playwright");
 const { linkedinConfig } = require("../src/config");
 const logger = require("../src/logger");
 const db = require("../src/db");
+const AntiDetectionManager = require("../src/anti-detection");
+const SessionManager = require("../src/session-manager");
 
 class ImprovedLinkedInScraper {
   constructor(config) {
@@ -9,43 +11,117 @@ class ImprovedLinkedInScraper {
     this.browser = null;
     this.context = null;
     this.page = null;
+    this.antiDetection = new AntiDetectionManager();
+    this.sessionManager = new SessionManager();
+    this.requestCount = 0;
+  }
+
+  /**
+   * Safe waitForTimeout with page closed detection
+   */
+  async safeWaitForTimeout(ms, context = "general") {
+    try {
+      if (this.page && !this.page.isClosed()) {
+        // Use human-like delays instead of fixed timing
+        const humanDelay = this.antiDetection.getHumanDelay(ms, ms * 0.3);
+        await this.page.waitForTimeout(humanDelay);
+      } else {
+        logger.warn(`⚠️ Skipping wait (${ms}ms) for ${context}: page is closed`);
+      }
+    } catch (error) {
+      logger.warn(`⚠️ Wait timeout failed for ${context}:`, error.message);
+      if (this.page && this.page.isClosed()) {
+        throw new Error(`Page was closed during ${context} process`);
+      }
+    }
   }
 
   async init() {
     try {
-      logger.info("🚀 improved linkedin scraper init...");      
+      logger.info("🚀 improved linkedin scraper init with anti-detection...");      
 
-      // Use headless mode for production, allow override for debugging
-      const headless = process.env.BROWSER_HEADLESS !== "false";
-      this.browser = await chromium.launch({
+      // Initialize session manager
+      await this.sessionManager.init();
+
+      // Detect if running in container environment
+      const isRailway = !!process.env.RAILWAY_ENVIRONMENT;
+      const isDocker = !!process.env.DOCKER_ENV || process.env.DOCKERFILE_PATH || process.env.DOCKER_HOST;
+      const isRender = !!process.env.RENDER;
+      const isVercel = !!process.env.VERCEL;
+      const isContainer = isRailway || isDocker || isRender || isVercel;
+      
+      const headless = isContainer || process.env.BROWSER_HEADLESS !== "false";
+      
+      logger.info(`🔍 Container environment: ${isContainer} (Railway: ${isRailway}, Docker: ${isDocker}, Render: ${isRender}, Vercel: ${isVercel}), Headless mode: ${headless}`);
+      
+      // Get proxy configuration with anti-detection
+      const proxyConfig = this.antiDetection.getProxyConfig();
+      
+      const launchOptions = {
         headless: headless,
-        slowMo: 100, // faster, less waiting
-        timeout: 30000, // reduced timeout
+        slowMo: isContainer ? 0 : 100,
+        timeout: isContainer ? 60000 : 30000,
         args: [
           '--no-sandbox',
-          '--disable-setuid-sandbox',
+          '--disable-setuid-sandbox', 
           '--disable-dev-shm-usage',
           '--disable-gpu',
-          '--no-first-run'
-        ]
-      });
+          '--no-first-run',
+          '--disable-web-security',
+          '--disable-features=VizDisplayCompositor',
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
+          '--disable-features=TranslateUI',
+          '--disable-blink-features=AutomationControlled',
+          '--no-default-browser-check',
+          '--no-first-run',
+          '--disable-default-apps',
+          '--disable-popup-blocking',
+          '--disable-prompt-on-repost',
+          '--disable-hang-monitor',
+          '--disable-sync',
+          '--disable-background-mode',
+          '--disable-background-networking',
+          '--metrics-recording-only',
+          '--no-report-upload',
+          '--safebrowsing-disable-auto-update',
+          '--disable-component-extensions-with-background-pages'
+        ].concat(isContainer ? [
+          '--single-process',
+          '--no-zygote',
+          '--disable-ipc-flooding-protection',
+          '--memory-pressure-off',
+          '--max_old_space_size=1024'
+        ] : [])
+      };
+      
+      // Add proxy if configured
+      if (proxyConfig) {
+        launchOptions.proxy = proxyConfig;
+      }
+      
+      this.browser = await chromium.launch(launchOptions);
 
-      this.context = await this.browser.newContext({
-        userAgent:
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        viewport: { width: 1280, height: 800 },
-        extraHTTPHeaders: {
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-        ignoreHTTPSErrors: true, // Ignore SSL certificate errors
-        javaScriptEnabled: true,
-      });
+      // Use anti-detection context creation
+      this.context = await this.antiDetection.createStealthContext(this.browser);
 
       this.page = await this.context.newPage();
       
-      // Set various timeouts
-      this.page.setDefaultTimeout(45000); // Increase default timeout
-      this.page.setDefaultNavigationTimeout(45000); // Navigation timeout
+      // Apply stealth techniques
+      await this.antiDetection.applyStealthTechniques(this.page);
+      
+      // Set various timeouts - longer for container environments
+      const timeout = isContainer ? 60000 : 45000;
+      this.page.setDefaultTimeout(timeout);
+      this.page.setDefaultNavigationTimeout(timeout);
+      
+      // Add request interceptor to track requests
+      await this.page.route('**/*', async route => {
+        this.requestCount++;
+        await this.sessionManager.incrementRequestCount();
+        await route.continue();
+      });
       
       // Add error handlers to prevent unexpected closure
       this.page.on('pageerror', (error) => {
@@ -56,7 +132,12 @@ class ImprovedLinkedInScraper {
         logger.warn('⚠️ Request failed:', request.url(), request.failure()?.errorText);
       });
 
-      logger.info("✅ improved linkedin scraper init success");
+      // Add disconnect handler for Railway environment
+      this.page.on('disconnect', () => {
+        logger.error('❌ Page disconnected unexpectedly');
+      });
+
+      logger.info("✅ improved linkedin scraper init with anti-detection success");
     } catch (error) {
       logger.error("❌ improved linkedin scraper init failed:", error.message || String(error));
       throw error;
@@ -64,13 +145,14 @@ class ImprovedLinkedInScraper {
   }
 
   async loginWithCookieOrCredentials() {
-    // 首先尝试cookie登录
-    if (this.config.cookie) {
+    // Try to load existing session first
+    const sessionData = await this.sessionManager.loadBestSession();
+    
+    if (sessionData && sessionData.cookies) {
       try {
-        logger.info("🍪 try to login with cookie...");
+        logger.info("🍪 try to login with saved session...");
         
-        const cookies = JSON.parse(this.config.cookie);
-        await this.context.addCookies(cookies);
+        await this.context.addCookies(sessionData.cookies);
 
         logger.info("🔄 navigating to LinkedIn feed with cookies...");
         
@@ -80,7 +162,9 @@ class ImprovedLinkedInScraper {
         });
 
         logger.info("✅ page navigation completed, checking login status...");
-        await this.page.waitForTimeout(1500); // reduced wait time
+        
+        // Safe wait with error handling
+        await this.safeWaitForTimeout(1500, "cookie login");
         
         // 检测是否在 "Welcome Back" 页面
         const isWelcomeBackPage = await this.page.evaluate(() => {
@@ -108,7 +192,7 @@ class ImprovedLinkedInScraper {
           logger.info("📸 save welcome back page screenshot: debug-welcome-back.png");
           
           // 等待页面完全加载
-          await this.page.waitForTimeout(1000); // reduced wait time
+          await this.safeWaitForTimeout(1000, "welcome back page loading");
           
           // 尝试多种方法找到并点击第一个账号
           let clickSuccess = false;
@@ -225,7 +309,7 @@ class ImprovedLinkedInScraper {
           }
 
           // wait for page jump
-          await this.page.waitForTimeout(1500); // reduced wait time
+          await this.safeWaitForTimeout(1500, "account selection page jump");
         }
         
         // check if login success
@@ -236,19 +320,71 @@ class ImprovedLinkedInScraper {
         });
 
         if (isLoggedIn) {
-          logger.info("✅ login with cookie success");
+          logger.info("✅ login with saved session success");
           return;
         } else {
-          logger.warn("⚠️ cookie login failed, falling back to username/password");
+          logger.warn("⚠️ session login failed, falling back to username/password");
         }
         
       } catch (error) {
-        logger.warn("⚠️ cookie login error:", error.message || error.toString() || 'Unknown error');
+        logger.warn("⚠️ session login error:", error.message || error.toString() || 'Unknown error');
         logger.info("🔄 falling back to username/password login...");
       }
     }
+    
+    // Fallback to provided cookie if available
+    if (this.config.cookie) {
+      try {
+        logger.info("🍪 try to login with provided cookie...");
+        
+        const cookies = JSON.parse(this.config.cookie);
+        await this.context.addCookies(cookies);
 
-    // 如果cookie登录失败，使用用户名密码登录
+        logger.info("🔄 navigating to LinkedIn feed with cookies...");
+        
+        await this.page.goto("https://www.linkedin.com/feed/", {
+          waitUntil: "domcontentloaded",
+          timeout: 45000,
+        });
+
+        logger.info("✅ page navigation completed, checking login status...");
+        
+        await this.safeWaitForTimeout(1500, "cookie login");
+        
+        const isLoggedIn = await this.page.evaluate(() => {
+          return !document.querySelector('.nav__button-secondary') &&
+                 !document.querySelector('h1')?.textContent?.includes('Welcome Back') &&
+                 !document.querySelector('h1')?.textContent?.includes('欢迎回来');
+        });
+
+        if (isLoggedIn) {
+          logger.info("✅ login with provided cookie success");
+          // Save session after successful login
+          const newCookies = await this.context.cookies();
+          await this.sessionManager.saveSession(newCookies, this.page.evaluate(() => navigator.userAgent));
+          return;
+        }
+        
+      } catch (error) {
+        logger.warn("⚠️ provided cookie login error:", error.message || error.toString() || 'Unknown error');
+      }
+    }
+
+    // Check if we should rotate session before fresh login
+    if (this.sessionManager.shouldRotateSession()) {
+      logger.info("🔄 Rotating session before fresh login...");
+      await this.sessionManager.rotateSession();
+      // Add delay between session rotation
+      await this.safeWaitForTimeout(await this.antiDetection.smartDelay('login'), "session rotation");
+    }
+    
+    // Add human behavior before login
+    if (this.page && !this.page.isClosed()) {
+      await this.antiDetection.addHumanBehavior(this.page);
+      await this.safeWaitForTimeout(await this.antiDetection.smartDelay('page_load'), "pre-login behavior");
+    }
+
+    // Username/password login with anti-detection
     try {
       logger.info("🔑 try to login with username and password...");
       
@@ -260,11 +396,12 @@ class ImprovedLinkedInScraper {
       logger.info("🔄 navigating to LinkedIn login page...");
       await this.page.goto("https://www.linkedin.com/login", {
         waitUntil: "domcontentloaded", 
-        timeout: 45000, // Increased timeout
+        timeout: 45000,
       });
 
-      logger.info("✅ login page loaded, waiting for elements...");
-      await this.page.waitForTimeout(3000); // Increased wait time
+      logger.info("✅ login page loaded, adding human behavior...");
+      await this.antiDetection.addHumanBehavior(this.page);
+      await this.safeWaitForTimeout(await this.antiDetection.smartDelay('login'), "login page loading");
       
       // 调试：截图并检查页面内容
       await this.page.screenshot({ path: 'debug-login-page.png', fullPage: true });
@@ -333,17 +470,30 @@ class ImprovedLinkedInScraper {
       // Fill username and password with error checking
       logger.info("🔄 filling username...");
       await this.page.fill(usernameSelector, this.config.username);
-      await this.page.waitForTimeout(500);
+      await this.safeWaitForTimeout(500, "username filling");
       
       logger.info("🔄 filling password...");
       await this.page.fill(passwordSelector, this.config.password);
-      await this.page.waitForTimeout(500);
+      await this.safeWaitForTimeout(500, "password filling");
       
       logger.info("🔄 clicking submit button...");
       await this.page.click('button[type="submit"]');
 
       logger.info("⏳ waiting for login to complete...");
-      await this.page.waitForTimeout(8000); // Increased wait time for login
+      await this.safeWaitForTimeout(await this.antiDetection.smartDelay('login'), "login completion");
+      
+      // Save successful login session
+      try {
+        const cookies = await this.context.cookies();
+        const userAgent = await this.page.evaluate(() => navigator.userAgent);
+        await this.sessionManager.saveSession(cookies, userAgent, {
+          loginMethod: 'credentials',
+          loginTime: new Date().toISOString()
+        });
+        logger.info("💾 Login session saved successfully");
+      } catch (sessionError) {
+        logger.warn("⚠️ Failed to save login session:", sessionError.message);
+      }
       
       // Verify we're still on a valid page
       try {
@@ -518,7 +668,7 @@ class ImprovedLinkedInScraper {
    */
   async extractTimestamp(post, postId = null, apiResponses = null) {
     try {
-      // 优先级1: 检查API响应中是否有准确的时间戳
+      // priority 1: check if API response contains accurate timestamp
       if (apiResponses && postId) {
         const apiData = apiResponses.get(postId);
         if (apiData) {
@@ -530,22 +680,22 @@ class ImprovedLinkedInScraper {
         }
       }
 
-      // 优先级2: 尝试点击帖子时间链接获取准确时间戳
+      // priority 2: try to click post time link to get accurate timestamp
       let preciseTimestamp = null;
       try {
         const timeLink = await post.$('a[href*="/posts/"], a[href*="/feed/update/"], span[aria-hidden="true"]:has-text("•")');
         if (timeLink) {
-          // 检查是否有可点击的时间链接
+          // check if there is a clickable time link
           const href = await timeLink.getAttribute('href');
           if (href && (href.includes('/posts/') || href.includes('/feed/update/'))) {
-            logger.info(`🔗 尝试从帖子链接获取精确时间: ${href}`);
+            logger.info(`🔗 try to extract timestamp from post link: ${href}`);
             
-            // 从URL中提取时间戳
+            // extract timestamp from URL
             const postIdMatch = href.match(/posts\/[^_]+_(\d+)/);
             if (postIdMatch) {
               const postId = postIdMatch[1];
               if (postId.length >= 19) {
-                // LinkedIn的完整ID通常是19位，包含时间戳信息
+                // LinkedIn's full ID usually has 19 digits, including timestamp information
                 const possibleTimestamp = parseInt(postId.substring(0, 13));
                 if (possibleTimestamp > 1577836800000 && possibleTimestamp < 1893456000000) {
                   preciseTimestamp = new Date(possibleTimestamp).toISOString();
@@ -556,14 +706,14 @@ class ImprovedLinkedInScraper {
           }
         }
       } catch (e) {
-        logger.debug("尝试从帖子链接提取时间戳失败:", e.message);
+        logger.debug("failed to extract timestamp from post link:", e.message);
       }
 
       if (preciseTimestamp) {
         return preciseTimestamp;
       }
 
-      // 优先级3: 尝试从帖子的data属性和URL中提取真实时间戳
+      // priority 3: try to extract real timestamp from post's data attribute and URL
       const enhancedTimestamp = await post.evaluate(() => {
         const results = {
           dataId: null,
@@ -572,23 +722,23 @@ class ImprovedLinkedInScraper {
           postUrl: null
         };
 
-        // 方法1: 从data-id中提取时间戳 (LinkedIn的URN通常包含时间信息)
+        // method 1: extract timestamp from data-id (LinkedIn's URN usually contains timestamp information)
         const postElement = document.querySelector('[data-id^="urn:li:activity"]');
         if (postElement) {
           const dataId = postElement.getAttribute('data-id');
           results.dataId = dataId;
           
-          // 尝试从URN中提取时间戳
-          // LinkedIn URN格式通常是: urn:li:activity:数字ID
-          // 数字ID的前几位通常包含时间信息
+          // try to extract timestamp from URN
+          // LinkedIn URN format usually is: urn:li:activity:numberID
+          // the first few digits of the numberID usually contain timestamp information
           const urnMatch = dataId.match(/urn:li:activity:(\d+)/);
           if (urnMatch) {
             const activityId = urnMatch[1];
-            // LinkedIn的activity ID通常以时间戳开始
-            // 尝试解析前13位作为毫秒时间戳
+            // LinkedIn's activity ID usually starts with timestamp
+            // try to parse first 13 digits as milliseconds timestamp
             if (activityId.length >= 13) {
               const possibleTimestamp = parseInt(activityId.substring(0, 13));
-              // 检查是否是合理的时间戳（2020年到2030年之间）
+              // check if it's a reasonable timestamp (between 2020 and 2030)
               if (possibleTimestamp > 1577836800000 && possibleTimestamp < 1893456000000) {
                 results.timeElement = new Date(possibleTimestamp).toISOString();
                 console.log('Extracted timestamp from URN:', results.timeElement);
@@ -598,7 +748,7 @@ class ImprovedLinkedInScraper {
           }
         }
 
-        // 方法2: 查找time元素的datetime属性（最准确）
+        // method 2: find time element's datetime attribute (most accurate)
         const timeElements = document.querySelectorAll('time[datetime]');
         for (const timeEl of timeElements) {
           const datetime = timeEl.getAttribute('datetime');
@@ -609,11 +759,11 @@ class ImprovedLinkedInScraper {
           }
         }
 
-        // 方法3: 查找帖子链接中的时间戳
+        // method 3: find timestamp in post link
         const postLinks = Array.from(document.querySelectorAll('a[href*="/posts/"], a[href*="/feed/update/"]'));
         for (const link of postLinks) {
           const href = link.href;
-          // LinkedIn帖子URL格式: https://www.linkedin.com/posts/username_activityid
+          // LinkedIn post URL format: https://www.linkedin.com/posts/username_activityid
           const postIdMatch = href.match(/posts\/[^_]+_(\d+)/);
           if (postIdMatch) {
             const postId = postIdMatch[1];
@@ -628,7 +778,7 @@ class ImprovedLinkedInScraper {
           }
         }
 
-        // 方法4: 作为fallback，获取相对时间文本
+        // method 4: as fallback, get relative time text
         const timeSelectors = [
           '.feed-shared-actor__sub-description span',
           '.update-components-actor__sub-description span',
@@ -641,7 +791,7 @@ class ImprovedLinkedInScraper {
           for (const element of elements) {
             const text = element.textContent?.trim() || '';
             if (text && text !== 'Promoted' && (
-              text.match(/\d+[smhd]/) || // 1s, 1m, 1h, 1d等
+              text.match(/\d+[smhd]/) || // 1s, 1m, 1h, 1d etc.
               text.match(/\d+\s*(second|minute|hour|day|week|month)s?\s*ago/i) ||
               text.includes('ago')
             )) {
@@ -656,7 +806,7 @@ class ImprovedLinkedInScraper {
         return results;
       });
 
-      // 优先级：datetime属性 > URN时间戳 > URL时间戳 > 相对时间
+      // priority: datetime attribute > URN timestamp > URL timestamp > relative time
       let finalTimestamp = null;
       let source = 'fallback';
 
@@ -667,7 +817,7 @@ class ImprovedLinkedInScraper {
         finalTimestamp = enhancedTimestamp.postUrl;
         source = 'post-url';
       } else if (enhancedTimestamp.relativeTime) {
-        // 只有在没有其他选择时才使用相对时间
+        // only use relative time if there are no other options
         finalTimestamp = this.parseLinkedInTimestamp(enhancedTimestamp.relativeTime);
         source = 'relative-time';
       } else {
@@ -690,7 +840,7 @@ class ImprovedLinkedInScraper {
   parseLinkedInTimestamp(timestampText) {
     if (!timestampText) return new Date().toISOString();
 
-    // 如果已经是ISO格式，直接返回
+    // if already in ISO format, return directly
     if (timestampText.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)) {
       return timestampText;
     }
@@ -698,7 +848,7 @@ class ImprovedLinkedInScraper {
     const now = new Date();
     
     try {
-      // 处理相对时间 (如: "2h", "1d", "3w", "2m")
+      // handle relative time (e.g. "2h", "1d", "3w", "2m")
       const relativeMatch = timestampText.match(/(\d+)([hdwm])/);
       if (relativeMatch) {
         const value = parseInt(relativeMatch[1]);
@@ -716,7 +866,7 @@ class ImprovedLinkedInScraper {
         }
       }
       
-      // 处理英文相对时间 (如: "2 hours ago", "1 day ago")
+      // handle English relative time (e.g. "2 hours ago", "1 day ago")
       const englishMatch = timestampText.match(/(\d+)\s*(hour|day|week|month)s?\s*ago/i);
       if (englishMatch) {
         const value = parseInt(englishMatch[1]);
@@ -734,7 +884,7 @@ class ImprovedLinkedInScraper {
         }
       }
       
-      // 尝试直接解析日期字符串
+      // try to parse date string directly
       const parsedDate = new Date(timestampText);
       if (!isNaN(parsedDate.getTime())) {
         return parsedDate.toISOString();
@@ -744,7 +894,7 @@ class ImprovedLinkedInScraper {
       logger.error("❌ parse timestamp failed:", error.message || String(error));
     }
     
-    // 如果所有方法都失败，返回当前时间
+    // if all methods fail, return current time
     return now.toISOString();
   }
 
@@ -757,9 +907,9 @@ class ImprovedLinkedInScraper {
     try {
       let score = 0.5; // base score
       
-      // 关键词权重评分
+      // keyword weight score
       const keywords = {
-        // 高价值关键词
+        // high value keywords
         'real estate': 0.3,
         'property': 0.2,
         'investment': 0.2,
@@ -770,14 +920,14 @@ class ImprovedLinkedInScraper {
         'commercial': 0.1,
         'residential': 0.1,
         
-        // 中等价值关键词
+        // medium value keywords
         'business': 0.05,
         'finance': 0.05,
         'economy': 0.05,
         'growth': 0.05,
         'opportunity': 0.05,
         
-        // 地理相关
+        // geographic related
         'vancouver': 0.1,
         'toronto': 0.1,
         'canada': 0.05,
@@ -787,19 +937,19 @@ class ImprovedLinkedInScraper {
       
       const lowerContent = content.toLowerCase();
       
-      // 计算关键词匹配分数
+      // calculate keyword match score
       for (const [keyword, weight] of Object.entries(keywords)) {
         if (lowerContent.includes(keyword)) {
           score += weight;
         }
       }
       
-      // 内容长度评分 (较长的内容通常更有价值)
+      // content length score (longer content is usually more valuable)
       if (content.length > 500) score += 0.1;
       else if (content.length > 200) score += 0.05;
       else if (content.length < 50) score -= 0.1;
       
-      // 作者权威性评分 (如果作者名包含公司或专业术语)
+      // author authority score (if author name contains company or professional terms)
       if (author) {
         const lowerAuthor = author.toLowerCase();
         const authorKeywords = ['realty', 'real estate', 'property', 'development', 'construction', 'investment'];
@@ -811,16 +961,16 @@ class ImprovedLinkedInScraper {
         }
       }
       
-      // 确保分数在0-1范围内
+      // ensure score is within 0-1 range
       score = Math.max(0, Math.min(1, score));
       
       logger.info(`📊 calculate relevance score: ${score.toFixed(3)} (content length: ${content.length}, author: ${author})`);
       
-      return Math.round(score * 1000) / 1000; // 保留3位小数
+      return Math.round(score * 1000) / 1000; // keep 3 decimal places
       
     } catch (error) {
       logger.error("❌ error calculating relevance score:", error.message || String(error));
-      return 0.5; // 默认分数
+      return 0.5; // default score
     }
   }
 
@@ -833,14 +983,14 @@ class ImprovedLinkedInScraper {
         const mentions = [];
         const linkedPosts = [];
 
-        // 1. 查找所有链接元素
+        // 1. find all link elements
         const allLinks = Array.from(document.querySelectorAll('a[href]'));
         
         for (const link of allLinks) {
           const href = link.href;
           const text = link.textContent?.trim() || '';
 
-          // 2. 识别 LinkedIn 帖子链接
+          // 2. identify LinkedIn post links
           if (href.includes('linkedin.com/posts/') || 
               href.includes('linkedin.com/feed/update/') ||
               href.includes('linkedin.com/pulse/')) {
@@ -852,7 +1002,7 @@ class ImprovedLinkedInScraper {
             });
           }
           
-          // 3. 识别用户提及 (@用户名)
+          // 3. identify user mentions (@username)
           else if ((href.includes('linkedin.com/in/') || href.includes('linkedin.com/company/')) && 
                    (text.startsWith('@') || link.closest('.feed-shared-actor') || text.includes('mentioned'))) {
             
@@ -864,7 +1014,7 @@ class ImprovedLinkedInScraper {
             });
           }
 
-          // 4. 识别引用的帖子或评论
+          // 4. identify quoted posts or comments
           else if (href.includes('linkedin.com') && 
                    (text.includes('原文') || text.includes('See original') || 
                     text.includes('View post') || link.closest('.quoted-post'))) {
@@ -877,7 +1027,7 @@ class ImprovedLinkedInScraper {
           }
         }
 
-        // 5. 查找reshared/reposted内容
+        // 5. find reshared/reposted content
         const resharedElements = Array.from(document.querySelectorAll('[data-test-id*="reshared"], .feed-shared-article, .feed-shared-image'));
         for (const element of resharedElements) {
           const resharedLink = element.querySelector('a[href*="linkedin.com"]');
@@ -893,12 +1043,12 @@ class ImprovedLinkedInScraper {
           }
         }
 
-        // 6. 在文本内容中查找 @ mentions (即使没有链接)
+        // 6. find @ mentions in text content (even if no link)
         const textContent = document.querySelector('.feed-shared-text, .update-components-text')?.textContent || '';
         const atMentions = textContent.match(/@[\w\-\.]+/g) || [];
         
         for (const mention of atMentions) {
-          // 避免重复添加已经有链接的mentions
+          // avoid adding duplicate mentions with existing links
           const alreadyExists = mentions.some(m => m.username === mention.replace('@', ''));
           if (!alreadyExists) {
             mentions.push({
@@ -954,25 +1104,33 @@ class ImprovedLinkedInScraper {
         timeout: 15000,
       });
 
-        // 2. wait for dynamic content to load
-      await this.page.waitForTimeout(3000);
+      // 2. wait for dynamic content to load with human-like delay
+      await this.safeWaitForTimeout(await this.antiDetection.smartDelay('page_load'), "dynamic content loading");
 
-      // 3. scroll to load more content
-      logger.info("📜 scroll to load more content...");
+      // 3. scroll to load more content with human-like behavior
+      logger.info("📜 scroll to load more content with human behavior...");
+      
       for (let i = 0; i < 5; i++) {
-        await this.page.evaluate(() => {
-          window.scrollTo(0, document.body.scrollHeight);
-        });
-        await this.page.waitForTimeout(2000);
+        // Add random mouse movement before scrolling
+        await this.antiDetection.addHumanBehavior(this.page);
+        
+        // Scroll with varying amounts and speeds
+        const scrollAmount = Math.random() * 500 + 300;
+        await this.page.evaluate((amount) => {
+          window.scrollBy(0, amount);
+        }, scrollAmount);
+        
+        // Variable delays between scrolls
+        await this.safeWaitForTimeout(await this.antiDetection.smartDelay('scroll'), "content scrolling");
       }
 
-      // 4. scroll to top
+      // 4. scroll to top with human-like movement
       await this.page.evaluate(() => {
-        window.scrollTo(0, 0);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
-      await this.page.waitForTimeout(2000);
+      await this.safeWaitForTimeout(await this.antiDetection.smartDelay('scroll'), "scroll to top");
 
-      logger.info("✅ page content loaded");
+      logger.info("✅ page content loaded with human-like behavior");
     } catch (error) {
       logger.warn("⚠️ page content may not be fully loaded:", error.message);
     }
@@ -982,7 +1140,7 @@ class ImprovedLinkedInScraper {
     try {
       logger.info(`🎯 start improved linkedin scraper, target: ${count} posts`);
 
-      // 拦截LinkedIn的API请求以获取准确的时间戳
+      // intercept LinkedIn API requests to get accurate timestamps
       const apiResponses = new Map();
       
       await this.page.route('**/voyager/api/feed/dash/posts**', async route => {
@@ -992,7 +1150,7 @@ class ImprovedLinkedInScraper {
         try {
           const data = JSON.parse(responseBody);
           if (data.included) {
-            // LinkedIn API响应包含准确的时间戳信息
+            // LinkedIn API response contains accurate timestamp information
             data.included.forEach(item => {
               if (item.createdAt || item.postedAt || item.publishedAt) {
                 const entityUrn = item.entityUrn || item.urn;
@@ -1008,7 +1166,7 @@ class ImprovedLinkedInScraper {
             });
           }
         } catch (e) {
-          // 忽略JSON解析错误
+          // ignore JSON parsing errors
         }
         
         await route.fulfill({ response });
@@ -1025,12 +1183,28 @@ class ImprovedLinkedInScraper {
       for (let i = 0; i < maxPosts; i++) {
         logger.info(`🔍 process ${i + 1}/${maxPosts} post...`);
 
+        // Check if session needs rotation
+        if (this.sessionManager.shouldRotateSession()) {
+          logger.info("🔄 Session rotation needed, pausing scraping...");
+          const strategy = this.sessionManager.getRotationStrategy();
+          logger.info(`🕰️ Waiting ${Math.floor(strategy.delay / 1000 / 60)} minutes for ${strategy.reason}`);
+          
+          await this.safeWaitForTimeout(strategy.delay, "session rotation delay");
+          await this.sessionManager.rotateSession();
+          
+          // Re-login with new session if available
+          await this.loginWithCookieOrCredentials();
+        }
+
         try {
           const post = posts[i];
 
-          // scroll to post position
+          // Add human behavior before processing post
+          await this.antiDetection.addHumanBehavior(this.page);
+          
+          // scroll to post position with smooth behavior
           await post.scrollIntoViewIfNeeded();
-          await this.page.waitForTimeout(1000);
+          await this.safeWaitForTimeout(await this.antiDetection.smartDelay('post_extraction'), "post positioning");
 
           // get post id
           const postId = await post.getAttribute("data-id") || `post-${Date.now()}-${i}`;
@@ -1059,7 +1233,7 @@ class ImprovedLinkedInScraper {
             url: this.page.url(),
             extraction_method: "improved",
             extracted_at: new Date().toISOString(),
-            // 新增的mention数据
+            // new mention data
             mentions: mentionData.mentions,
             linkedPosts: mentionData.linkedPosts,
             mentionCount: mentionData.mentionCount,
@@ -1076,11 +1250,24 @@ class ImprovedLinkedInScraper {
 
         } catch (error) {
           logger.error(`❌ process ${i + 1} post failed:`, error.message || String(error));
+          
+          // Add longer delay on errors to avoid triggering rate limits
+          await this.safeWaitForTimeout(await this.antiDetection.smartDelay('default') * 2, "error recovery");
         }
 
-        // pause after processing a few posts
-        if ((i + 1) % 3 === 0) {
-          await this.page.waitForTimeout(1500);
+        // Intelligent pausing with varying intervals
+        const pauseInterval = Math.random() > 0.7 ? 2 : 3; // Vary between every 2-3 posts
+        if ((i + 1) % pauseInterval === 0) {
+          const pauseDelay = await this.antiDetection.smartDelay('between_posts');
+          logger.debug(`⏸️ Pausing for ${Math.floor(pauseDelay / 1000)}s after ${i + 1} posts`);
+          await this.safeWaitForTimeout(pauseDelay, "batch processing pause");
+          
+          // Add occasional longer breaks
+          if ((i + 1) % 10 === 0) {
+            const longPause = this.antiDetection.getHumanDelay(15000, 10000);
+            logger.info(`😴 Taking extended break: ${Math.floor(longPause / 1000)}s after ${i + 1} posts`);
+            await this.safeWaitForTimeout(longPause, "extended break");
+          }
         }
       }
 

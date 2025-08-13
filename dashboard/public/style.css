@@ -549,7 +549,7 @@ body {
     color: var(--primary-color);
 }
 
-/* 分页 */
+/* pagination */
 .pagination {
     display: flex;
     justify-content: center;
@@ -596,7 +596,7 @@ body {
     color: var(--text-secondary);
 }
 
-/* 模态框 */
+/* modal */
 .modal {
     display: none;
     position: fixed;
@@ -695,7 +695,7 @@ body {
     color: var(--text-primary);
 }
 
-/* 动画 */
+/* animations */
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -712,7 +712,7 @@ body {
     }
 }
 
-/* 响应式设计 */
+/* responsive design */
 @media (max-width: 1024px) {
     .main-content {
         flex-direction: column;
@@ -765,7 +765,7 @@ body {
     }
 }
 
-/* 空状态 */
+/* empty state */
 .empty-state {
     display: flex;
     flex-direction: column;
@@ -845,7 +845,7 @@ body {
     display: none !important;
 }
 
-/* 关联关系样式 */
+/* relationship styles */
 .relationship-type {
     display: inline-block;
     padding: 4px 8px;
@@ -891,7 +891,7 @@ body {
     margin: 0 auto;
 }
 
-/* 关联关系链接样式 */
+/* relationship link styles */
 .relationship-link {
     display: inline-flex;
     align-items: center;
@@ -954,7 +954,7 @@ body {
     background: #e1f5fe;
 }
 
-/* 用户链接样式 */ 
+/* user link styles */ 
 .user-link {
     display: inline-flex;
     align-items: center;
@@ -974,7 +974,7 @@ body {
     text-decoration: none;
 }
 
-/* 帖子链接样式 */
+/* post link styles */
 .post-link {
     display: inline-block;
     color: var(--primary-color);
@@ -1041,7 +1041,7 @@ body {
     font-size: 18px;
 }
 
-/* 旋转动画 */
+/* rotating animation */  
 .rotating {
     animation: rotate 1s linear infinite;
 }

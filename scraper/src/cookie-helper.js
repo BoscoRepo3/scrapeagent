@@ -46,7 +46,8 @@ class LinkedInCookieHelper {
     
     logger.info(`🔍 Container environment: ${isContainer}, Headless mode: ${headless}`);
     
-    this.browser = await chromium.launch({
+    // Proxy configuration for avoiding IP blocks
+    const launchOptions = {
       headless: headless,
       devtools: false,
       args: [
@@ -59,7 +60,26 @@ class LinkedInCookieHelper {
         '--single-process', // <- this is important for Railway/container environments
         '--disable-gpu'
       ]
-    });
+    };
+    
+    // Add proxy configuration if enabled
+    if (process.env.PROXY_ENABLED === 'true' && process.env.PROXY_SERVER) {
+      logger.info(`🌐 Cookie helper using proxy: ${process.env.PROXY_SERVER}`);
+      launchOptions.proxy = {
+        server: process.env.PROXY_SERVER
+      };
+      
+      // Add authentication if provided
+      if (process.env.PROXY_USERNAME && process.env.PROXY_PASSWORD) {
+        launchOptions.proxy.username = process.env.PROXY_USERNAME;
+        launchOptions.proxy.password = process.env.PROXY_PASSWORD;
+        logger.info("🔑 Cookie helper proxy authentication configured");
+      }
+    } else {
+      logger.info("🌐 Cookie helper using direct connection (no proxy)");
+    }
+    
+    this.browser = await chromium.launch(launchOptions);
     
     this.context = await this.browser.newContext({
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.110 Safari/537.36',

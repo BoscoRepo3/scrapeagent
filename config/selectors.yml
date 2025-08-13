@@ -1,37 +1,12 @@
 linkedin:
   post:
     container: "[data-id^='urn:li:activity']"
-    author: ".update-components-actor__title"
-    author_avatar: ".update-components-actor__avatar img, .feed-shared-actor__avatar img"
-    author_title: ".update-components-actor__description, .feed-shared-actor__sub-description"
-    content: ".update-components-text"
-    timestamp: "time[datetime], .update-components-actor__sub-description time, [data-test-id='main-feed-activity-card'] time"
-    likes: "[data-control-name='reactions_count'], .social-counts-reactions__count"
-    comments: "[data-control-name='comments_count'], .social-counts-comments__count"
-    shares: "[data-control-name='share_count'], .social-counts-shares__count"
-    images: ".update-components-image img, .feed-shared-image img"
-    videos: "video, .video-thumbnail"
-    link: ".update-components-article__link, .feed-shared-article__link"
-    link_title: ".update-components-article__title, .feed-shared-article__title"
-    hashtags: "a[href*='/hashtag/']"
-
-rss:
-  item:
-    container: "item"
-    title: "item > title"
-    link:  "item > link"
-    date:  "item > pubDate"
-
-mls:
-  listing:
-    container: "table.listings > tbody > tr"
-    id: "td.id"
-    address: "td.address"
-    price: "td.price"
-    date_listed: "td.date"
-
-board_data:
-  record:
-    container: "div.record"
-    headline: "h2.headline"
-    body: "div.body"
+    author: >-
+      .update-components-actor__title, .update-components-actor__title span, .update-components-actor__meta
+      span:first-child
+    author_avatar: .update-components-actor__avatar img
+    author_title: .update-components-actor__description, .update-components-actor__meta
+    content: .update-components-text, .update-components-text .break-words
+    likes: "[aria-label*=\"reaction\"], button[aria-label*=\"Like\"], button[aria-label*=\"reactions\"]"
+    comments: "[aria-label*=\"comment\"], button[aria-label*=\"Comment\"]"
+    images: .update-components-image img, .update-components-image__container img
