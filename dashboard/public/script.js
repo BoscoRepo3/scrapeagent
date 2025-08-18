@@ -1466,10 +1466,10 @@ class Dashboard {
             
             // Disable button and show loading
             button.disabled = true;
-            button.innerHTML = '<span class="material-icons rotating">refresh</span> Running Mark3 LinkedIn...';
+            button.innerHTML = '<span class="material-icons rotating">refresh</span> Running Enhanced LinkedIn...';
             
             // Show patience message
-            this.showInfo('LinkedIn Scraper (Mark3) started! This may take up to 60 seconds, please be patient...');
+            this.showInfo('Enhanced LinkedIn Scraper started! This may take up to 90 seconds, please be patient...');
             
             const response = await fetch('/api/run/linkedin', {
                 method: 'POST',
@@ -1481,23 +1481,23 @@ class Dashboard {
             const result = await response.json();
             
             if (result.success) {
-                this.showSuccess(`✅ LinkedIn Scraper (Mark3) completed successfully!`);
+                this.showSuccess(`✅ Enhanced LinkedIn Scraper completed successfully!`);
                 // Refresh data after successful run
                 setTimeout(() => {
                     this.loadStats();
                     this.loadData();
                 }, 1000);
             } else {
-                this.showError(`❌ LinkedIn Scraper (Mark3) failed: ${result.error}`);
+                this.showError(`❌ Enhanced LinkedIn Scraper failed: ${result.error}`);
             }
         } catch (error) {
             console.error('LinkedIn Scraper error:', error);
-            this.showError('❌ Failed to run LinkedIn Scraper (Mark3)');
+            this.showError('❌ Failed to run Enhanced LinkedIn Scraper');
         } finally {
             // Re-enable button
             const button = document.getElementById('runLinkedInBtn');
             button.disabled = false;
-            button.innerHTML = '<span class="material-icons">business</span> Run Mark3 LinkedIn';
+            button.innerHTML = '<span class="material-icons">business</span> Run Enhanced LinkedIn';
         }
     }
 

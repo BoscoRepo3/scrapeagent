@@ -14,24 +14,104 @@ class EnhancedLinkedInScraperWithRelationships {
     this.scrapedPosts = new Map(); // 存储已抓取的帖子ID映射
   }
 
+  getCloudflareWorkerUrl() {
+    // Check for Cloudflare Worker proxy URL
+    return process.env.CLOUDFLARE_WORKER_URL || process.env.CF_WORKER_URL;
+  }
+
+  async setupCloudflareWorkerProxy(workerUrl) {
+    logger.info("🔧 设置Cloudflare Worker代理拦截...");
+    
+    // Intercept requests and route through Cloudflare Worker
+    await this.page.route('**/*', async (route) => {
+      const request = route.request();
+      const requestUrl = request.url();
+      
+      // Only proxy LinkedIn requests to avoid issues with other resources
+      if (requestUrl.includes('linkedin.com')) {
+        const proxyUrl = `${workerUrl}?url=${encodeURIComponent(requestUrl)}`;
+        logger.debug(`🌐 代理请求: ${requestUrl}`);
+        
+        try {
+          const response = await fetch(proxyUrl, {
+            method: request.method(),
+            headers: request.headers(),
+            body: request.postData()
+          });
+          
+          const body = await response.text();
+          const responseHeaders = {};
+          response.headers.forEach((value, key) => {
+            responseHeaders[key] = value;
+          });
+          
+          route.fulfill({
+            status: response.status,
+            headers: responseHeaders,
+            body: body
+          });
+        } catch (error) {
+          logger.warn(`⚠️ 代理请求失败: ${error.message}`);
+          route.continue();
+        }
+      } else {
+        route.continue();
+      }
+    });
+    
+    logger.info("✅ Cloudflare Worker代理已设置");
+  }
+
   async init() {
     try {
       logger.info("🚀 启动增强版LinkedIn爬虫（含关联关系）...");
 
-      const headless = process.env.BROWSER_HEADLESS !== "false";
-      this.browser = await chromium.launch({
+      // Enable headless mode for production/Railway deployment
+      const headless = process.env.NODE_ENV === 'production' || 
+                      process.env.RAILWAY_ENVIRONMENT || 
+                      process.env.BROWSER_HEADLESS === 'true';
+
+      // Check for Cloudflare Worker proxy configuration
+      const cloudflareWorkerUrl = this.getCloudflareWorkerUrl();
+      if (cloudflareWorkerUrl) {
+        logger.info("🛡️ 使用Cloudflare Worker代理连接...");
+        logger.info(`🔗 Worker URL: ${cloudflareWorkerUrl}`);
+      } else {
+        logger.warn("⚠️ 未配置Cloudflare Worker代理 - LinkedIn可能会阻止云服务器IP");
+      }
+
+      const launchOptions = {
         headless: headless,
         slowMo: 200,
-      });
+      };
 
-      this.context = await this.browser.newContext({
-        userAgent:
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      // Add Railway-specific arguments when headless
+      if (headless) {
+        launchOptions.args = [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-gpu'
+        ];
+        logger.info("🖥️ 运行在无头模式 (生产环境)");
+      }
+
+      this.browser = await chromium.launch(launchOptions);
+
+      const contextOptions = {
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         viewport: { width: 1280, height: 800 },
-      });
+      };
+
+      this.context = await this.browser.newContext(contextOptions);
 
       this.page = await this.context.newPage();
       this.page.setDefaultTimeout(30000);
+
+      // Set up Cloudflare Worker proxy if configured
+      if (cloudflareWorkerUrl) {
+        await this.setupCloudflareWorkerProxy(cloudflareWorkerUrl);
+      }
 
       logger.info("✅ 增强版LinkedIn爬虫初始化成功");
     } catch (error) {

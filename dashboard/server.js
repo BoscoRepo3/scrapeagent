@@ -983,9 +983,9 @@ app.post('/api/run/linkedin', async (req, res) => {
       });
     }
     
-    const linkedinScriptPath = path.join(scraperDir, 'src', 'mark3-linkedin-improved.js');
+    const linkedinScriptPath = path.join(scraperDir, 'src', 'enhanced-linkedin-with-relationships.js');
     
-    console.log('🚀 Starting LinkedIn scraper (mark3-improved)...');
+    console.log('🚀 Starting LinkedIn scraper (enhanced-with-relationships)...');
     console.log('📁 Working directory:', scraperDir);
     console.log('📄 Script path:', linkedinScriptPath);
     console.log('🔍 Current working directory:', process.cwd());
@@ -1017,10 +1017,10 @@ app.post('/api/run/linkedin', async (req, res) => {
         console.warn('⚠️ LinkedIn scraper warnings:', stderr);
       }
       
-      console.log('✅ LinkedIn scraper (mark3-improved) completed:', stdout);
+      console.log('✅ LinkedIn scraper (enhanced-with-relationships) completed:', stdout);
       res.json({ 
         success: true, 
-        message: 'LinkedIn scraper (mark3-improved) completed successfully',
+        message: 'LinkedIn scraper (enhanced-with-relationships) completed successfully',
         output: stdout 
       });
     });

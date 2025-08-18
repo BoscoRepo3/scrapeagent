@@ -166,23 +166,58 @@ class ImprovedLinkedInScraper {
         // Safe wait with error handling
         await this.safeWaitForTimeout(1500, "cookie login");
         
-        // 检测是否在 "Welcome Back" 页面
-        const isWelcomeBackPage = await this.page.evaluate(() => {
+        // Enhanced Welcome Back page detection
+        const pageStatus = await this.page.evaluate(() => {
           const h1Text = document.querySelector('h1')?.textContent || '';
-          const hasWelcomeBackText = h1Text.includes('Welcome Back') || h1Text.includes('欢迎回来');
-          const hasAccountSelector = document.querySelector('[data-test-id*="account"]') !== null ||
-                                    document.querySelector('.account-selector') !== null ||
-                                    document.querySelector('button[type="button"]') !== null;
+          const pageTitle = document.title || '';
+          const currentUrl = window.location.href;
           
-          console.log('detect page status :', {    
-            h1Text,
-            hasWelcomeBackText,
-            hasAccountSelector,
-            url: window.location.href
+          // Check for Welcome Back text in multiple locations
+          const hasWelcomeBackText = h1Text.includes('Welcome Back') || 
+                                    h1Text.includes('欢迎回来') ||
+                                    pageTitle.includes('Welcome Back') ||
+                                    document.body.textContent.includes('Welcome Back');
+          
+          // Look for account selection elements more specifically
+          const accountButtons = Array.from(document.querySelectorAll('button, [role="button"], .account-selector'));
+          const hasAccountSelector = accountButtons.some(btn => {
+            const text = btn.textContent || '';
+            const hasEmail = text.includes('@');
+            const hasAccountInfo = text.includes('gmail.com') || text.includes('Sign in using another account');
+            return hasEmail || hasAccountInfo;
           });
           
-          return hasWelcomeBackText && hasAccountSelector;
+          // Check if we're on login page vs welcome back page
+          // Welcome Back page can be at /login URL but still be account selection
+          const hasLoginForm = document.querySelector('input[name="session_key"]') !== null ||
+                               document.querySelector('input#username') !== null;
+          const isLoginPage = hasLoginForm && !hasWelcomeBackText;
+          
+          console.log('Enhanced page detection:', {    
+            h1Text,
+            pageTitle,
+            currentUrl,
+            hasWelcomeBackText,
+            hasAccountSelector,
+            hasLoginForm,
+            isLoginPage,
+            accountButtonsFound: accountButtons.length
+          });
+          
+          // If it has Welcome Back text and account selector, it's Welcome Back regardless of URL
+          const isWelcomeBack = hasWelcomeBackText && hasAccountSelector;
+          
+          return {
+            isWelcomeBack: isWelcomeBack,
+            isLoginPage: isLoginPage,
+            hasWelcomeBackText,
+            hasAccountSelector,
+            accountButtonsCount: accountButtons.length,
+            hasLoginForm
+          };
         });
+
+        const isWelcomeBackPage = pageStatus.isWelcomeBack;
 
         if (isWelcomeBackPage) {
           logger.info("🔄 detect welcome back page, try to click first account...");
@@ -197,26 +232,32 @@ class ImprovedLinkedInScraper {
           // 尝试多种方法找到并点击第一个账号
           let clickSuccess = false;
           
-          // 方法1: 使用更精确的选择器
+          // 方法1: 基于截图的精确选择器
           const accountSelectors = [
-            // 最常见的账号选择器
+            // 基于截图中看到的结构 - 包含email的按钮/容器
             'button:has-text("@gmail.com")',
+            'div:has-text("@gmail.com"):has-text("Alexander Windsor")',
+            '[role="button"]:has-text("@gmail.com")',
+            
+            // 选择第一个包含email的可点击元素
             'button:has-text("@"):first',
-            'div[role="button"]:has-text("@gmail.com")',
-            'div[role="button"]:has-text("@"):first',
+            '[role="button"]:has-text("@"):first',
             
-            // 通过数据属性选择
-            '[data-test-id*="account"]:first-of-type',
-            '[data-test-id*="identity"]:first-of-type',
+            // 基于用户名的选择器
+            'button:has-text("Alexander Windsor")',
+            '[role="button"]:has-text("Alexander Windsor")',
             
-            // 通过结构选择第一个账号
-            '.account-selector > button:first-child',
-            '.account-list > button:first-child',
-            '.identity-picker > button:first-child',
+            // 排除 "Sign in using another account" 的选择器
+            'button:not(:has-text("Sign in using another")):has-text("@")',
+            '[role="button"]:not(:has-text("Sign in using another")):has-text("@")',
             
-            // 更通用的按钮选择器
-            'button[type="button"]:has-text("@"):first',
-            'button:not(:has-text("Sign in")):not(:has-text("Join")):first-of-type'
+            // 更通用的第一个账号选择器
+            'div:has-text("@"):not(:has-text("Sign in using another")) button',
+            'div:has-text("@"):not(:has-text("Sign in using another")) [role="button"]',
+            
+            // 通过结构选择第一个账号（排除"another account"选项）
+            'button:not(:has-text("another account")):not(:has-text("Join")):first-of-type',
+            '[role="button"]:not(:has-text("another account")):not(:has-text("Join")):first-of-type'
           ];
 
           for (const selector of accountSelectors) {
@@ -240,48 +281,74 @@ class ImprovedLinkedInScraper {
             }
           }
 
-          // 方法2: 如果上面的选择器都失败，使用 JavaScript 查找包含邮箱的元素
+          // 方法2: 增强的JavaScript方法，基于截图中的结构
           if (!clickSuccess) {
-            logger.info("🔄 try to find account with javascript method...");
+            logger.info("🔄 try to find account with enhanced javascript method...");
             
             clickSuccess = await this.page.evaluate(() => {
-              // 查找包含邮箱地址的元素
-              const elements = Array.from(document.querySelectorAll('*'));
-              const emailElements = elements.filter(el => {
-                const text = el.textContent || '';
-                return text.includes('@gmail.com') || text.includes('@') && 
-                       el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' ||
-                       el.closest('button') !== null;
-              });
-
-              console.log('find email related elements:', emailElements.length);
-
-              if (emailElements.length > 0) {
-                // 选择第一个包含邮箱的可点击元素
-                for (const el of emailElements) {
-                  const clickableEl = el.tagName === 'BUTTON' ? el : el.closest('button') || el.closest('[role="button"]');
-                  if (clickableEl && clickableEl.offsetParent !== null) {
-                    console.log('click element:', clickableEl.textContent);
-                    clickableEl.click();
-                    return true;
+              // 首先查找包含"Alexander Windsor"和email的元素
+              const findAccountElement = () => {
+                const elements = Array.from(document.querySelectorAll('*'));
+                
+                // 优先查找包含用户名和邮箱的元素
+                for (const el of elements) {
+                  const text = el.textContent || '';
+                  if ((text.includes('Alexander Windsor') || text.includes('@gmail.com')) && 
+                      !text.includes('Sign in using another') &&
+                      (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || el.closest('button') || el.closest('[role="button"]'))) {
+                    return el;
                   }
+                }
+                
+                // 查找只包含邮箱但不是"another account"的元素
+                for (const el of elements) {
+                  const text = el.textContent || '';
+                  if (text.includes('@') && 
+                      !text.includes('Sign in using another') &&
+                      !text.includes('Join') &&
+                      (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' || el.closest('button') || el.closest('[role="button"]'))) {
+                    return el;
+                  }
+                }
+                
+                return null;
+              };
+
+              const targetElement = findAccountElement();
+              if (targetElement) {
+                // 找到目标元素后，确定可点击的元素
+                let clickableEl = targetElement;
+                if (targetElement.tagName !== 'BUTTON' && targetElement.getAttribute('role') !== 'button') {
+                  clickableEl = targetElement.closest('button') || targetElement.closest('[role="button"]');
+                }
+                
+                if (clickableEl && clickableEl.offsetParent !== null) {
+                  console.log('Found and clicking account element:', clickableEl.textContent?.trim());
+                  clickableEl.click();
+                  return true;
                 }
               }
 
-              // 如果没找到邮箱元素，查找第一个不是"Sign in with another account"的按钮
-              const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
-              for (const btn of buttons) {
-                const text = btn.textContent || '';
-                if (!text.includes('Sign in with another') && 
-                    !text.includes('Join now') && 
-                    !text.includes('更多') &&
-                    !text.includes('More') &&
-                    text.trim().length > 5 &&
-                    btn.offsetParent !== null) {
-                  console.log('click first suitable button:', text);
-                  btn.click();
-                  return true;
-                }
+              // 如果上面都失败，尝试通过位置查找第一个账号（通常在页面上方）
+              const buttons = Array.from(document.querySelectorAll('button, [role="button"]'))
+                .filter(btn => {
+                  const text = btn.textContent?.trim() || '';
+                  return !text.includes('Sign in using another') && 
+                         !text.includes('Join now') && 
+                         text.length > 3 &&
+                         btn.offsetParent !== null;
+                })
+                .sort((a, b) => {
+                  // 按Y坐标排序，选择最上面的按钮
+                  const rectA = a.getBoundingClientRect();
+                  const rectB = b.getBoundingClientRect();
+                  return rectA.top - rectB.top;
+                });
+
+              if (buttons.length > 0) {
+                console.log('Clicking first button by position:', buttons[0].textContent?.trim());
+                buttons[0].click();
+                return true;
               }
 
               return false;
@@ -312,18 +379,35 @@ class ImprovedLinkedInScraper {
           await this.safeWaitForTimeout(1500, "account selection page jump");
         }
         
-        // check if login success
-        const isLoggedIn = await this.page.evaluate(() => {
-          return !document.querySelector('.nav__button-secondary') &&
-                 !document.querySelector('h1')?.textContent?.includes('Welcome Back') &&
-                 !document.querySelector('h1')?.textContent?.includes('欢迎回来');
+        // Enhanced login success validation
+        await this.safeWaitForTimeout(2000, "post-account-selection validation");
+        
+        const loginStatus = await this.page.evaluate(() => {
+          const currentUrl = window.location.href;
+          const h1Text = document.querySelector('h1')?.textContent || '';
+          const hasNavBar = document.querySelector('.global-nav') !== null || 
+                           document.querySelector('[data-test-id*="nav"]') !== null;
+          const hasWelcomeBack = h1Text.includes('Welcome Back') || h1Text.includes('欢迎回来');
+          const hasFeed = currentUrl.includes('/feed/') && !hasWelcomeBack;
+          
+          return {
+            isLoggedIn: hasFeed && hasNavBar && !hasWelcomeBack,
+            currentUrl: currentUrl,
+            h1Text: h1Text,
+            hasNavBar: hasNavBar,
+            hasWelcomeBack: hasWelcomeBack,
+            hasFeed: hasFeed
+          };
         });
 
-        if (isLoggedIn) {
+        logger.info(`🔍 Login validation - URL: ${loginStatus.currentUrl}, HasNavBar: ${loginStatus.hasNavBar}, HasWelcomeBack: ${loginStatus.hasWelcomeBack}`);
+
+        if (loginStatus.isLoggedIn) {
           logger.info("✅ login with saved session success");
           return;
         } else {
           logger.warn("⚠️ session login failed, falling back to username/password");
+          logger.warn(`⚠️ Status: hasFeed=${loginStatus.hasFeed}, hasNavBar=${loginStatus.hasNavBar}, hasWelcomeBack=${loginStatus.hasWelcomeBack}`);
         }
         
       } catch (error) {
@@ -351,13 +435,116 @@ class ImprovedLinkedInScraper {
         
         await this.safeWaitForTimeout(1500, "cookie login");
         
-        const isLoggedIn = await this.page.evaluate(() => {
-          return !document.querySelector('.nav__button-secondary') &&
-                 !document.querySelector('h1')?.textContent?.includes('Welcome Back') &&
-                 !document.querySelector('h1')?.textContent?.includes('欢迎回来');
+        // Check if we landed on Welcome Back page with provided cookie
+        const cookiePageStatus = await this.page.evaluate(() => {
+          const h1Text = document.querySelector('h1')?.textContent || '';
+          const pageTitle = document.title || '';
+          const currentUrl = window.location.href;
+          
+          console.log('Cookie page check:', { h1Text, pageTitle, currentUrl });
+          
+          const hasWelcomeBackText = h1Text.includes('Welcome Back') || 
+                                    h1Text.includes('欢迎回来') ||
+                                    pageTitle.includes('Welcome Back') ||
+                                    document.body.textContent.includes('Welcome Back');
+          
+          const accountButtons = Array.from(document.querySelectorAll('button, [role="button"], .account-selector, div'));
+          const hasAccountSelector = accountButtons.some(btn => {
+            const text = btn.textContent || '';
+            const hasEmail = text.includes('@gmail.com') || text.includes('@');
+            const hasAccountInfo = text.includes('Alexander Windsor') || text.includes('Sign in using another account');
+            console.log('Checking button:', { text: text.substring(0, 50), hasEmail, hasAccountInfo });
+            return hasEmail || hasAccountInfo;
+          });
+          
+          // Check if we're on login page vs welcome back page
+          // Welcome Back page can be at /login URL but still be account selection
+          const hasLoginForm = document.querySelector('input[name="session_key"]') !== null ||
+                               document.querySelector('input#username') !== null;
+          const isLoginPage = hasLoginForm && !hasWelcomeBackText;
+          
+          console.log('Page analysis:', {
+            hasWelcomeBackText,
+            hasAccountSelector,
+            hasLoginForm,
+            isLoginPage,
+            accountButtonsCount: accountButtons.length,
+            currentUrl: currentUrl
+          });
+          
+          // If it has Welcome Back text and account selector, it's Welcome Back regardless of URL
+          const isWelcomeBack = hasWelcomeBackText && hasAccountSelector;
+          
+          return {
+            isWelcomeBack: isWelcomeBack,
+            isLoggedIn: currentUrl.includes('/feed/') && !hasWelcomeBackText && !hasLoginForm,
+            hasWelcomeBackText,
+            hasAccountSelector,
+            isLoginPage,
+            hasLoginForm
+          };
         });
 
-        if (isLoggedIn) {
+        // Log the page status for debugging
+        logger.info(`🔍 Cookie page status: WelcomeBack=${cookiePageStatus.isWelcomeBack}, LoggedIn=${cookiePageStatus.isLoggedIn}, HasWelcomeText=${cookiePageStatus.hasWelcomeBackText}, HasAccountSelector=${cookiePageStatus.hasAccountSelector}, IsLoginPage=${cookiePageStatus.isLoginPage}`);
+
+        // Handle Welcome Back page for provided cookie
+        if (cookiePageStatus.isWelcomeBack) {
+          logger.info("🔄 provided cookie led to welcome back page, clicking first account...");
+          
+          // Use the same account selection logic as above
+          let clickSuccess = false;
+          const accountSelectors = [
+            'button:has-text("@gmail.com")',
+            'div:has-text("@gmail.com"):has-text("Alexander Windsor")',
+            '[role="button"]:has-text("@gmail.com")',
+            'button:has-text("Alexander Windsor")',
+            'button:not(:has-text("Sign in using another")):has-text("@")',
+          ];
+
+          for (const selector of accountSelectors) {
+            try {
+              const element = await this.page.$(selector);
+              if (element) {
+                await element.scrollIntoViewIfNeeded();
+                await this.page.waitForTimeout(500);
+                await element.click();
+                logger.info(`✅ clicked account with selector: ${selector}`);
+                clickSuccess = true;
+                break;
+              }
+            } catch (e) {
+              continue;
+            }
+          }
+
+          if (!clickSuccess) {
+            // Try JavaScript method for provided cookie
+            clickSuccess = await this.page.evaluate(() => {
+              const buttons = Array.from(document.querySelectorAll('button, [role="button"]'))
+                .filter(btn => {
+                  const text = btn.textContent?.trim() || '';
+                  return text.includes('@') && !text.includes('Sign in using another') && btn.offsetParent !== null;
+                });
+              
+              if (buttons.length > 0) {
+                buttons[0].click();
+                return true;
+              }
+              return false;
+            });
+          }
+
+          await this.safeWaitForTimeout(2000, "account selection from provided cookie");
+        }
+
+        const finalStatus = await this.page.evaluate(() => {
+          const currentUrl = window.location.href;
+          const hasWelcomeBack = document.querySelector('h1')?.textContent?.includes('Welcome Back');
+          return currentUrl.includes('/feed/') && !hasWelcomeBack;
+        });
+
+        if (finalStatus) {
           logger.info("✅ login with provided cookie success");
           // Save session after successful login
           const newCookies = await this.context.cookies();
