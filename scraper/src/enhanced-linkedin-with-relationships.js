@@ -184,23 +184,40 @@ class EnhancedLinkedInScraperWithRelationships {
 
       await this.page.waitForTimeout(3000);
 
-      // 检测是否在 "Welcome Back" 页面
-      const isWelcomeBackPage = await this.page.evaluate(() => {
-        const h1Text = document.querySelector('h1')?.textContent || '';
+      // 检测是否在 "Welcome Back" 页面 - 使用CSP安全的方法
+      let isWelcomeBackPage = false;
+      try {
+        const h1Element = await this.page.$('h1');
+        const h1Text = h1Element ? await h1Element.textContent() : '';
         const hasWelcomeBackText = h1Text.includes('Welcome Back') || h1Text.includes('欢迎回来');
-        const hasAccountSelector = document.querySelector('[data-test-id*="account"]') !== null ||
-                                  document.querySelector('.account-selector') !== null ||
-                                  document.querySelector('button[type="button"]') !== null;
         
-        console.log('检测页面状态:', {
+        const accountSelectors = [
+          '[data-test-id*="account"]',
+          '.account-selector', 
+          'button[type="button"]'
+        ];
+        
+        let hasAccountSelector = false;
+        for (const selector of accountSelectors) {
+          const element = await this.page.$(selector);
+          if (element) {
+            hasAccountSelector = true;
+            break;
+          }
+        }
+        
+        isWelcomeBackPage = hasWelcomeBackText && hasAccountSelector;
+        
+        logger.info('检测页面状态:', {
           h1Text,
           hasWelcomeBackText,
           hasAccountSelector,
-          url: window.location.href
+          url: this.page.url()
         });
-        
-        return hasWelcomeBackText && hasAccountSelector;
-      });
+      } catch (error) {
+        logger.warn("页面状态检测失败:", error.message);
+        isWelcomeBackPage = false;
+      }
 
       if (isWelcomeBackPage) {
         logger.info("🔄 检测到 Welcome Back 页面，尝试点击第一个账号...");
@@ -258,72 +275,100 @@ class EnhancedLinkedInScraperWithRelationships {
           }
         }
 
-        // 方法2: 如果上面的选择器都失败，使用 JavaScript 查找包含邮箱的元素
+        // 方法2: 如果上面的选择器都失败，使用CSP安全的方法查找包含邮箱的元素
         if (!clickSuccess) {
-          logger.info("🔄 尝试使用 JavaScript 方法查找账号...");
+          logger.info("🔄 尝试查找包含邮箱的按钮...");
           
-          clickSuccess = await this.page.evaluate(() => {
-            // 查找包含邮箱地址的元素
-            const elements = Array.from(document.querySelectorAll('*'));
-            const emailElements = elements.filter(el => {
-              const text = el.textContent || '';
-              return text.includes('@gmail.com') || text.includes('@') && 
-                     el.tagName === 'BUTTON' || el.getAttribute('role') === 'button' ||
-                     el.closest('button') !== null;
-            });
-
-            console.log('找到的邮箱相关元素:', emailElements.length);
-
-            if (emailElements.length > 0) {
-              // 选择第一个包含邮箱的可点击元素
-              for (const el of emailElements) {
-                const clickableEl = el.tagName === 'BUTTON' ? el : el.closest('button') || el.closest('[role="button"]');
-                if (clickableEl && clickableEl.offsetParent !== null) {
-                  console.log('点击元素:', clickableEl.textContent);
-                  clickableEl.click();
-                  return true;
+          try {
+            // 使用CSP安全的方法查找邮箱相关按钮
+            const emailSelectors = [
+              'button:has-text("@gmail.com")',
+              'button:has-text("@")',
+              '[role="button"]:has-text("@gmail.com")',
+              '[role="button"]:has-text("@")'
+            ];
+            
+            for (const selector of emailSelectors) {
+              try {
+                const element = await this.page.$(selector);
+                if (element) {
+                  const text = await element.textContent();
+                  if (text && text.includes('@')) {
+                    logger.info(`🎯 找到邮箱按钮: "${text}"`);
+                    await element.scrollIntoViewIfNeeded();
+                    await this.page.waitForTimeout(500);
+                    await element.click();
+                    logger.info('✅ 成功点击邮箱按钮');
+                    clickSuccess = true;
+                    break;
+                  }
                 }
+              } catch (e) {
+                continue;
               }
             }
+          } catch (error) {
+            logger.warn("查找邮箱按钮失败:", error.message);
+          }
+        }
 
-            // 如果没找到邮箱元素，查找第一个不是"Sign in with another account"的按钮
-            const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
-            for (const btn of buttons) {
-              const text = btn.textContent || '';
-              if (!text.includes('Sign in with another') && 
-                  !text.includes('Join now') && 
-                  !text.includes('更多') &&
-                  !text.includes('More') &&
-                  text.trim().length > 5 &&
-                  btn.offsetParent !== null) {
-                console.log('点击第一个合适的按钮:', text);
-                btn.click();
-                return true;
-              }
-            }
-
-            return false;
-          });
+        // 方法3: 尝试点击第一个看起来合适的按钮
+        if (!clickSuccess) {
+          logger.info("🔄 尝试查找第一个合适的按钮...");
           
-          if (clickSuccess) {
-            logger.info("✅ 使用 JavaScript 方法成功点击第一个账号");
+          try {
+            const buttonElements = await this.page.$$('button, [role="button"]');
+            for (const button of buttonElements) {
+              try {
+                const text = await button.textContent();
+                if (text && 
+                    !text.includes('Sign in with another') && 
+                    !text.includes('Join now') && 
+                    !text.includes('更多') &&
+                    !text.includes('More') &&
+                    text.trim().length > 5) {
+                  
+                  const isVisible = await button.isVisible();
+                  if (isVisible) {
+                    logger.info(`🎯 尝试点击按钮: "${text}"`);
+                    await button.scrollIntoViewIfNeeded();
+                    await this.page.waitForTimeout(500);
+                    await button.click();
+                    logger.info('✅ 成功点击按钮');
+                    clickSuccess = true;
+                    break;
+                  }
+                }
+              } catch (e) {
+                continue;
+              }
+            }
+          } catch (error) {
+            logger.warn("查找合适按钮失败:", error.message);
           }
         }
 
         if (!clickSuccess) {
           logger.warn("⚠️ 无法自动点击第一个账号，可能需要手动操作或页面结构已改变");
           
-          // 列出页面上所有的按钮用于调试
-          const buttons = await this.page.evaluate(() => {
-            return Array.from(document.querySelectorAll('button, [role="button"]')).map(btn => ({
-              text: btn.textContent?.trim() || '',
-              tagName: btn.tagName,
-              role: btn.getAttribute('role'),
-              visible: btn.offsetParent !== null
-            }));
-          });
-          
-          logger.debug("页面上的所有按钮:", JSON.stringify(buttons, null, 2));
+          // 列出页面上所有的按钮用于调试 - 使用CSP安全的方法
+          try {
+            const buttonElements = await this.page.$$('button, [role="button"]');
+            const buttonTexts = [];
+            for (const button of buttonElements.slice(0, 10)) { // 只显示前10个
+              try {
+                const text = await button.textContent();
+                if (text && text.trim()) {
+                  buttonTexts.push(text.trim());
+                }
+              } catch (e) {
+                continue;
+              }
+            }
+            logger.info("📋 页面上的按钮:", buttonTexts);
+          } catch (error) {
+            logger.warn("获取按钮列表失败:", error.message);
+          }
         }
 
         // 等待页面跳转
