@@ -22,6 +22,7 @@ class Dashboard {
 
     init() {
         this.bindEvents();
+        this.restoreViewPreference();
         this.loadStats();
         this.loadData();
         this.initWebSocket();
@@ -91,6 +92,15 @@ class Dashboard {
             this.runLinkedInScraper();
         });
 
+        // view toggle events
+        document.getElementById('listViewBtn').addEventListener('click', () => {
+            this.switchToListView();
+        });
+
+        document.getElementById('cardViewBtn').addEventListener('click', () => {
+            this.switchToCardView();
+        });
+
         // modal events
         document.getElementById('modalClose').addEventListener('click', () => {
             this.closeModal();
@@ -143,6 +153,7 @@ class Dashboard {
             
             this.currentData = result.data;
             this.renderData(result.data);
+            this.renderCardData(result.data);
             this.renderPagination(result.pagination);
             
             this.showLoading(false);
@@ -240,6 +251,70 @@ class Dashboard {
         `).join('');
 
         dataGrid.innerHTML = dataHtml;
+    }
+
+    renderCardData(data) {
+        const cardGrid = document.getElementById('cardGrid');
+        
+        if (data.length === 0) {
+            cardGrid.innerHTML = `
+                <div class="empty-state" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+                    <span class="material-icons" style="font-size: 48px; color: var(--text-secondary);">inbox</span>
+                    <h3>No data</h3>
+                    <p>Please try adjusting the filter or check the data source</p>
+                </div>
+            `;
+            return;
+        }
+
+        const cardsHtml = data.map(item => {
+            // Extract title from content (first sentence or first 60 characters)
+            const title = this.extractTitle(item.content);
+            const preview = this.truncateText(item.content || '', 120);
+            const initials = this.getAuthorInitials(item.author);
+            
+            return `
+                <div class="content-card" onclick="dashboard.showDetail(${item.id})">
+                    <div class="card-status ${item.status}">${this.getStatusText(item.status)}</div>
+                    
+                    <div class="card-header">
+                        <div class="card-avatar">${initials}</div>
+                        <div class="card-author-info">
+                            <div class="card-author">${item.author || 'Unknown Author'}</div>
+                            <div class="card-meta">
+                                <span class="card-source ${this.getSourceType(item.source)}">${this.getSourceDisplayName(item.source)}</span>
+                                <span>${this.formatDate(item.posted_at || item.created_at)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body">
+                        ${title ? `<div class="card-title">${title}</div>` : ''}
+                        <div class="card-content">${preview}</div>
+                    </div>
+                    
+                    <div class="card-footer">
+                        <div class="card-score">
+                            <span class="material-icons" style="font-size: 14px;">star</span>
+                            <span class="score-value">${this.formatScore(item.relevance_score)}</span>
+                        </div>
+                        <div class="card-actions">
+                            <button class="card-action-btn approve" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'approved')" title="Approve">
+                                <span class="material-icons">check</span>
+                            </button>
+                            <button class="card-action-btn reject" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'rejected')" title="Reject">
+                                <span class="material-icons">close</span>
+                            </button>
+                            <button class="card-action-btn" onclick="event.stopPropagation(); dashboard.toggleSaved(${item.id}, ${!item.is_saved})" title="Save">
+                                <span class="material-icons">${item.is_saved ? 'bookmark' : 'bookmark_border'}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        cardGrid.innerHTML = cardsHtml;
     }
 
     renderPagination(pagination) {
@@ -1015,6 +1090,37 @@ class Dashboard {
         return text.substring(0, maxLength) + '...';
     }
 
+    extractTitle(content) {
+        if (!content) return '';
+        
+        // Try to extract title from content
+        const sentences = content.split(/[.!?]+/);
+        if (sentences.length > 0 && sentences[0].trim().length > 0) {
+            // Use first sentence if it's reasonable length (10-80 chars)
+            const firstSentence = sentences[0].trim();
+            if (firstSentence.length >= 10 && firstSentence.length <= 80) {
+                return firstSentence;
+            }
+        }
+        
+        // Fallback to first 60 characters
+        return content.substring(0, 60);
+    }
+
+    getAuthorInitials(author) {
+        if (!author) return '?';
+        
+        // Get initials from author name
+        const words = author.split(' ').filter(word => word.length > 0);
+        if (words.length === 1) {
+            // Single word - take first 2 characters
+            return author.substring(0, 2).toUpperCase();
+        } else {
+            // Multiple words - take first letter of first two words
+            return (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase();
+        }
+    }
+
     async toggleRead(itemId, isRead, shouldReload = true) {
         try {
             const response = await fetch(`/api/data/${itemId}/read`, {
@@ -1685,6 +1791,43 @@ class Dashboard {
         
         modal.style.display = 'block';
         this.selectedItem = null;
+    }
+
+    switchToListView() {
+        document.body.classList.remove('card-view');
+        document.body.classList.add('list-view');
+        
+        // Update button states
+        document.getElementById('listViewBtn').classList.add('active');
+        document.getElementById('cardViewBtn').classList.remove('active');
+        
+        // Save preference
+        localStorage.setItem('dashboardView', 'list');
+        
+        console.log('Switched to list view');
+    }
+
+    switchToCardView() {
+        document.body.classList.remove('list-view');
+        document.body.classList.add('card-view');
+        
+        // Update button states
+        document.getElementById('cardViewBtn').classList.add('active');
+        document.getElementById('listViewBtn').classList.remove('active');
+        
+        // Save preference
+        localStorage.setItem('dashboardView', 'card');
+        
+        console.log('Switched to card view');
+    }
+
+    restoreViewPreference() {
+        const savedView = localStorage.getItem('dashboardView') || 'card';
+        if (savedView === 'list') {
+            this.switchToListView();
+        } else {
+            this.switchToCardView();
+        }
     }
 }
 

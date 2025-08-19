@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
-<body>
+<body class="card-view">
     <!-- top navigation bar -->
     <header class="header">
         <div class="header-content">
@@ -135,6 +135,14 @@
                     <input type="text" id="searchInput" placeholder="搜索内容或作者..." class="search-input">
                 </div>
                 <div class="toolbar-actions">
+                    <div class="view-toggle">
+                        <button class="btn btn-icon" id="listViewBtn" title="List View">
+                            <span class="material-icons">view_list</span>
+                        </button>
+                        <button class="btn btn-icon active" id="cardViewBtn" title="Card View">
+                            <span class="material-icons">view_module</span>
+                        </button>
+                    </div>
                     <button class="btn btn-secondary" id="refreshBtn">
                         <span class="material-icons">refresh</span>
                         Refresh
@@ -159,6 +167,10 @@
                 
                 <div class="data-grid" id="dataGrid">
                     <!-- data grid --> 
+                </div>
+                
+                <div class="data-grid card-grid" id="cardGrid">
+                    <!-- card grid -->
                 </div>
 
                 <!-- pagination -->
