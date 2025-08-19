@@ -146,6 +146,37 @@ class EnhancedLinkedInScraperWithRelationships {
         }
       }
 
+      // 如果没有有效的Cookie，尝试用户名密码登录
+      let needsLogin = !this.config.cookie;
+      
+      if (needsLogin && this.config.username && this.config.password) {
+        logger.info("🔑 尝试用户名密码登录...");
+        await this.page.goto("https://www.linkedin.com/login", {
+          waitUntil: "domcontentloaded",
+          timeout: 30000,
+        });
+        
+        await this.page.waitForTimeout(2000);
+        
+        try {
+          // 填写用户名
+          await this.page.fill('#username', this.config.username);
+          await this.page.waitForTimeout(1000);
+          
+          // 填写密码
+          await this.page.fill('#password', this.config.password);
+          await this.page.waitForTimeout(1000);
+          
+          // 点击登录按钮
+          await this.page.click('button[type="submit"]');
+          await this.page.waitForTimeout(3000);
+          
+          logger.info("✅ 用户名密码登录请求已发送");
+        } catch (loginError) {
+          logger.warn("⚠️ 用户名密码登录失败:", loginError.message);
+        }
+      }
+
       await this.page.goto("https://www.linkedin.com/feed/", {
         waitUntil: "domcontentloaded",
         timeout: 30000,
@@ -307,8 +338,15 @@ class EnhancedLinkedInScraperWithRelationships {
       if (isLoggedIn) {
         logger.info("✅ 登录成功 - 已验证");
       } else {
-        logger.warn("⚠️ Cookie登录可能失败，需要手动登录");
+        logger.warn("⚠️ 登录验证失败，尝试手动登录流程");
         await this.manualLogin();
+        
+        // 再次验证登录状态
+        const finalLoginCheck = await this.verifyLogin();
+        if (!finalLoginCheck) {
+          logger.warn("⚠️ 最终登录验证失败，但继续执行抓取任务");
+          logger.info("💡 提示：部分功能可能受限，建议检查LinkedIn凭证");
+        }
       }
     } catch (error) {
       logger.error("❌ 登录失败:", error);
@@ -375,21 +413,51 @@ class EnhancedLinkedInScraperWithRelationships {
 
   async manualLogin() {
     try {
-      logger.info("🔐 等待手动登录...");
-      logger.info("请在浏览器中手动登录LinkedIn，然后按回车键继续...");
+      logger.info("🔐 等待手动登录或自动登录完成...");
       
-      // 等待用户手动登录
-      await this.page.waitForFunction(() => {
-        // 检查是否已登录
-        return document.querySelector('.global-nav__me-photo') || 
-               document.querySelector('.feed-identity-module') ||
-               document.querySelector('.feed-shared-update-v2');
-      }, { timeout: 300000 }); // 5分钟超时
-
-      logger.info("✅ 手动登录成功！");
+      // 在生产环境中，如果没有有效的Cookie，直接跳过手动登录
+      if (process.env.NODE_ENV === 'production') {
+        logger.warn("⚠️ 生产环境无法进行手动登录，将跳过此步骤");
+        logger.info("💡 建议检查Cookie配置或使用有效的LinkedIn凭证");
+        return;
+      }
+      
+      // 开发环境下尝试等待登录完成
+      logger.info("请在浏览器中手动登录LinkedIn...");
+      
+      // 使用更可靠的waitForSelector方法，避免CSP问题
+      const loginSelectors = [
+        '.global-nav__me-photo',        // 用户头像
+        '.feed-identity-module',        // 动态页面身份模块
+        '.feed-shared-update-v2',       // 动态更新
+        '[data-test-id="nav-member-photo"]', // 导航栏用户照片
+        '.feed-container-theme'         // 动态容器
+      ];
+      
+      let loginSuccess = false;
+      const timeout = 60000; // 1分钟超时，减少等待时间
+      
+      for (const selector of loginSelectors) {
+        try {
+          await this.page.waitForSelector(selector, { timeout: timeout / loginSelectors.length });
+          logger.info(`✅ 检测到登录成功标识: ${selector}`);
+          loginSuccess = true;
+          break;
+        } catch (error) {
+          // 继续尝试下一个选择器
+          continue;
+        }
+      }
+      
+      if (loginSuccess) {
+        logger.info("✅ 手动登录成功！");
+      } else {
+        logger.warn("⚠️ 未能确认登录状态，但继续执行...");
+      }
+      
     } catch (error) {
-      logger.error("❌ 手动登录超时或失败:", error);
-      throw new Error("登录失败，请检查网络连接或Cookie是否有效");
+      logger.error("❌ 手动登录过程中出现错误:", error);
+      logger.warn("⚠️ 将继续执行，但可能会遇到登录相关问题");
     }
   }
 
