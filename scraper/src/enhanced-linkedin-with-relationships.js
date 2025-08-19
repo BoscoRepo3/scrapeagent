@@ -124,8 +124,26 @@ class EnhancedLinkedInScraperWithRelationships {
     try {
       if (this.config.cookie) {
         logger.info("🍪 使用Cookie登录...");
-        const cookies = JSON.parse(this.config.cookie);
-        await this.context.addCookies(cookies);
+        try {
+          // Clean up the cookie string in case Railway adds extra characters
+          let cleanCookie = this.config.cookie.trim();
+          
+          // Remove leading equals sign and spaces that Railway might add
+          if (cleanCookie.startsWith('= ')) {
+            cleanCookie = cleanCookie.substring(2);
+            logger.info("🧹 检测到Railway格式问题，已清理Cookie字符串");
+          } else if (cleanCookie.startsWith('=')) {
+            cleanCookie = cleanCookie.substring(1);
+            logger.info("🧹 检测到格式问题，已清理Cookie字符串");
+          }
+          
+          const cookies = JSON.parse(cleanCookie);
+          await this.context.addCookies(cookies);
+          logger.info("✅ Cookie已成功加载");
+        } catch (cookieError) {
+          logger.warn("⚠️ Cookie格式错误，将跳过Cookie登录:", cookieError.message);
+          logger.info("🔄 继续使用用户名密码登录...");
+        }
       }
 
       await this.page.goto("https://www.linkedin.com/feed/", {
