@@ -93,12 +93,16 @@ class Dashboard {
         });
 
         // view toggle events
-        document.getElementById('listViewBtn').addEventListener('click', () => {
-            this.switchToListView();
+        document.getElementById('gmailViewBtn').addEventListener('click', () => {
+            this.switchToGmailView();
         });
 
-        document.getElementById('cardViewBtn').addEventListener('click', () => {
-            this.switchToCardView();
+        document.getElementById('instagramViewBtn').addEventListener('click', () => {
+            this.switchToInstagramView();
+        });
+
+        document.getElementById('xiaohongshuViewBtn').addEventListener('click', () => {
+            this.switchToXiaohongshuView();
         });
 
         // modal events
@@ -152,8 +156,9 @@ class Dashboard {
             const result = await response.json();
             
             this.currentData = result.data;
-            this.renderData(result.data);
-            this.renderCardData(result.data);
+            this.renderGmailData(result.data);
+            this.renderInstagramData(result.data);
+            this.renderXiaohongshuData(result.data);
             this.renderPagination(result.pagination);
             
             this.showLoading(false);
@@ -211,8 +216,8 @@ class Dashboard {
         statsDetail.innerHTML = statsHtml;
     }
 
-    renderData(data) {
-        const dataGrid = document.getElementById('dataGrid');
+    renderGmailData(data) {
+        const dataGrid = document.getElementById('gmailGrid');
         
         if (data.length === 0) {
             dataGrid.innerHTML = `
@@ -253,8 +258,8 @@ class Dashboard {
         dataGrid.innerHTML = dataHtml;
     }
 
-    renderCardData(data) {
-        const cardGrid = document.getElementById('cardGrid');
+    renderXiaohongshuData(data) {
+        const cardGrid = document.getElementById('xiaohongshuGrid');
         
         if (data.length === 0) {
             cardGrid.innerHTML = `
@@ -268,44 +273,41 @@ class Dashboard {
         }
 
         const cardsHtml = data.map(item => {
-            // Extract title from content (first sentence or first 60 characters)
-            const title = this.extractTitle(item.content);
-            const preview = this.truncateText(item.content || '', 120);
-            const initials = this.getAuthorInitials(item.author);
+            const title = this.getRSSTitle(item);
+            const preview = this.truncateText(item.content || '', 80);
+            const scoreIcon = this.getScoreIcon(item.relevance_score);
             
             return `
-                <div class="content-card" onclick="dashboard.showDetail(${item.id})">
-                    <div class="card-status ${item.status}">${this.getStatusText(item.status)}</div>
+                <div class="xhs-card" onclick="dashboard.showDetail(${item.id})">
+                    <div class="xhs-status ${item.status}">${this.getStatusText(item.status)}</div>
                     
-                    <div class="card-header">
-                        <div class="card-avatar">${initials}</div>
-                        <div class="card-author-info">
-                            <div class="card-author">${item.author || 'Unknown Author'}</div>
-                            <div class="card-meta">
-                                <span class="card-source ${this.getSourceType(item.source)}">${this.getSourceDisplayName(item.source)}</span>
-                                <span>${this.formatDate(item.posted_at || item.created_at)}</span>
+                    <div class="xhs-image" style="${this.getImageStyle(item)}">
+                        ${this.getImageContent(item, scoreIcon)}
+                    </div>
+                    
+                    <div class="xhs-content">
+                        <div class="xhs-title">${title}</div>
+                        <div class="xhs-preview">${preview}</div>
+                        
+                        <div class="xhs-meta">
+                            <div class="xhs-author">
+                                <span class="material-icons">person</span>
+                                <span>${(item.author || 'Unknown').split(' ')[0]}</span>
+                            </div>
+                            <div class="xhs-score">
+                                <span class="material-icons">star</span>
+                                <span>${this.formatScore(item.relevance_score)}</span>
                             </div>
                         </div>
-                    </div>
-                    
-                    <div class="card-body">
-                        ${title ? `<div class="card-title">${title}</div>` : ''}
-                        <div class="card-content">${preview}</div>
-                    </div>
-                    
-                    <div class="card-footer">
-                        <div class="card-score">
-                            <span class="material-icons" style="font-size: 14px;">star</span>
-                            <span class="score-value">${this.formatScore(item.relevance_score)}</span>
-                        </div>
-                        <div class="card-actions">
-                            <button class="card-action-btn approve" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'approved')" title="Approve">
-                                <span class="material-icons">check</span>
+                        
+                        <div class="xhs-actions">
+                            <button class="xhs-action-btn approve" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'approved')" title="Approve">
+                                <span class="material-icons">thumb_up</span>
                             </button>
-                            <button class="card-action-btn reject" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'rejected')" title="Reject">
-                                <span class="material-icons">close</span>
+                            <button class="xhs-action-btn reject" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'rejected')" title="Reject">
+                                <span class="material-icons">thumb_down</span>
                             </button>
-                            <button class="card-action-btn" onclick="event.stopPropagation(); dashboard.toggleSaved(${item.id}, ${!item.is_saved})" title="Save">
+                            <button class="xhs-action-btn save ${item.is_saved ? 'active' : ''}" onclick="event.stopPropagation(); dashboard.toggleSaved(${item.id}, ${!item.is_saved})" title="Save">
                                 <span class="material-icons">${item.is_saved ? 'bookmark' : 'bookmark_border'}</span>
                             </button>
                         </div>
@@ -315,6 +317,72 @@ class Dashboard {
         }).join('');
 
         cardGrid.innerHTML = cardsHtml;
+    }
+
+    renderInstagramData(data) {
+        const instagramGrid = document.getElementById('instagramGrid');
+        
+        if (data.length === 0) {
+            instagramGrid.innerHTML = `
+                <div class="empty-state" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+                    <span class="material-icons" style="font-size: 48px; color: var(--text-secondary);">inbox</span>
+                    <h3>No data</h3>
+                    <p>Please try adjusting the filter or check the data source</p>
+                </div>
+            `;
+            return;
+        }
+
+        const cardsHtml = data.map(item => {
+            const title = this.getRSSTitle(item);
+            const content = item.content || '';
+            const initials = this.getAuthorInitials(item.author);
+            const scoreIcon = this.getScoreIcon(item.relevance_score);
+            
+            return `
+                <div class="instagram-card" onclick="dashboard.showDetail(${item.id})">
+                    <div class="instagram-status ${item.status}">${this.getStatusText(item.status)}</div>
+                    
+                    <div class="instagram-card-header">
+                        <div class="instagram-avatar">${initials}</div>
+                        <div class="instagram-username">${item.author || 'Unknown User'}</div>
+                    </div>
+                    
+                    <div class="instagram-card-image" style="${this.getImageStyle(item)}">
+                        ${this.getImageContent(item, scoreIcon)}
+                    </div>
+                    
+                    <div class="instagram-card-content">
+                        <div class="instagram-title">${title}</div>
+                        <div class="instagram-content">${content}</div>
+                        
+                        <div class="instagram-actions">
+                            <button class="instagram-action-btn approve" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'approved')" title="Approve">
+                                <span class="material-icons">thumb_up</span>
+                            </button>
+                            <button class="instagram-action-btn reject" onclick="event.stopPropagation(); dashboard.updateStatus(${item.id}, 'rejected')" title="Reject">
+                                <span class="material-icons">thumb_down</span>
+                            </button>
+                            <button class="instagram-action-btn" onclick="event.stopPropagation(); dashboard.toggleSaved(${item.id}, ${!item.is_saved})" title="Save">
+                                <span class="material-icons">${item.is_saved ? 'bookmark' : 'bookmark_border'}</span>
+                            </button>
+                        </div>
+                        
+                        <div class="instagram-engagement">
+                            <span class="material-icons">star</span>
+                            <span class="instagram-engagement-text">Relevance Score: ${this.formatScore(item.relevance_score)}</span>
+                        </div>
+                        
+                        <div class="instagram-meta">
+                            <span class="instagram-source">${this.getSourceDisplayName(item.source)}</span>
+                            <span>${this.formatDate(item.posted_at || item.created_at)}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        instagramGrid.innerHTML = cardsHtml;
     }
 
     renderPagination(pagination) {
@@ -761,23 +829,38 @@ class Dashboard {
         this.loadData();
     }
 
-    async updateStatus(newStatus) {
-        if (!this.selectedItem) return;
+    async updateStatus(itemIdOrStatus, newStatus = null) {
+        let itemId, status;
+        
+        // Handle both direct calls updateStatus(itemId, status) and modal calls updateStatus(status)
+        if (newStatus !== null) {
+            // Direct call from card buttons: updateStatus(itemId, status)
+            itemId = itemIdOrStatus;
+            status = newStatus;
+        } else {
+            // Modal call: updateStatus(status)
+            if (!this.selectedItem) return;
+            itemId = this.selectedItem.id;
+            status = itemIdOrStatus;
+        }
 
         try {
-            const response = await fetch(`/api/data/${this.selectedItem.id}/status`, {
+            const response = await fetch(`/api/data/${itemId}/status`, {
                 method: 'PUT',
                 headers: {
-                    'Content-Type': 'application/json'  // content type
+                    'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ status: newStatus })
+                body: JSON.stringify({ status: status })
             });
 
             if (response.ok) {
-                this.closeModal();
+                // Close modal only if it was a modal call
+                if (newStatus === null) {
+                    this.closeModal();
+                }
                 this.loadStats();
                 this.loadData();
-                this.showSuccess(`Status updated to: ${this.getStatusText(newStatus)}`);
+                this.showSuccess(`Status updated to: ${this.getStatusText(status)}`);
             }
         } catch (error) {
             console.error('Failed to update status:', error);
@@ -787,14 +870,20 @@ class Dashboard {
 
     showLoading(show) {
         const loading = document.getElementById('loading');
-        const dataGrid = document.getElementById('dataGrid');
+        const gmailGrid = document.getElementById('gmailGrid');
+        const instagramGrid = document.getElementById('instagramGrid');
+        const xiaohongshuGrid = document.getElementById('xiaohongshuGrid');
         
         if (show) {
             loading.classList.remove('hidden');
-            dataGrid.classList.add('hidden');
+            gmailGrid.classList.add('hidden');
+            instagramGrid.classList.add('hidden');
+            xiaohongshuGrid.classList.add('hidden');
         } else {
             loading.classList.add('hidden');
-            dataGrid.classList.remove('hidden');
+            gmailGrid.classList.remove('hidden');
+            instagramGrid.classList.remove('hidden');
+            xiaohongshuGrid.classList.remove('hidden');
         }
     }
 
@@ -1090,6 +1179,19 @@ class Dashboard {
         return text.substring(0, maxLength) + '...';
     }
 
+    /**
+     * Get the actual RSS title from raw_data, with fallback to content extraction
+     */
+    getRSSTitle(item) {
+        // First try to get the actual RSS title from raw_data
+        if (item.raw_data && item.raw_data.title) {
+            return item.raw_data.title.trim();
+        }
+        
+        // Fallback to old extraction method for non-RSS items
+        return this.extractTitle(item.content) || 'Untitled';
+    }
+
     extractTitle(content) {
         if (!content) return '';
         
@@ -1118,6 +1220,38 @@ class Dashboard {
         } else {
             // Multiple words - take first letter of first two words
             return (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase();
+        }
+    }
+
+    getScoreIcon(score) {
+        if (!score || score === 0) return 'help_outline';
+        if (score >= 0.8) return 'star';
+        if (score >= 0.6) return 'thumb_up';
+        if (score >= 0.4) return 'lightbulb';
+        if (score >= 0.2) return 'info';
+        return 'trending_down';
+    }
+
+    /**
+     * Get image style for Instagram card
+     */
+    getImageStyle(item) {
+        if (item.primary_image_url) {
+            return `background-image: url('${item.primary_image_url}'); background-size: cover; background-position: center; background-repeat: no-repeat;`;
+        }
+        return `background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);`;
+    }
+
+    /**
+     * Get image content for Instagram card
+     */
+    getImageContent(item, scoreIcon) {
+        if (item.primary_image_url) {
+            // If there's an image, show score icon as overlay
+            return `<div class="image-overlay"><span class="material-icons score-icon">${scoreIcon}</span></div>`;
+        } else {
+            // If no image, show score icon in center (original behavior)
+            return `<span class="material-icons">${scoreIcon}</span>`;
         }
     }
 
@@ -1793,40 +1927,56 @@ class Dashboard {
         this.selectedItem = null;
     }
 
-    switchToListView() {
-        document.body.classList.remove('card-view');
-        document.body.classList.add('list-view');
+    switchToGmailView() {
+        document.body.className = 'gmail-view';
         
         // Update button states
-        document.getElementById('listViewBtn').classList.add('active');
-        document.getElementById('cardViewBtn').classList.remove('active');
+        document.getElementById('gmailViewBtn').classList.add('active');
+        document.getElementById('instagramViewBtn').classList.remove('active');
+        document.getElementById('xiaohongshuViewBtn').classList.remove('active');
         
         // Save preference
-        localStorage.setItem('dashboardView', 'list');
+        localStorage.setItem('dashboardView', 'gmail');
         
-        console.log('Switched to list view');
+        console.log('Switched to Gmail view');
     }
 
-    switchToCardView() {
-        document.body.classList.remove('list-view');
-        document.body.classList.add('card-view');
+    switchToInstagramView() {
+        document.body.className = 'instagram-view';
         
         // Update button states
-        document.getElementById('cardViewBtn').classList.add('active');
-        document.getElementById('listViewBtn').classList.remove('active');
+        document.getElementById('instagramViewBtn').classList.add('active');
+        document.getElementById('gmailViewBtn').classList.remove('active');
+        document.getElementById('xiaohongshuViewBtn').classList.remove('active');
         
         // Save preference
-        localStorage.setItem('dashboardView', 'card');
+        localStorage.setItem('dashboardView', 'instagram');
         
-        console.log('Switched to card view');
+        console.log('Switched to Instagram view');
+    }
+
+    switchToXiaohongshuView() {
+        document.body.className = 'xiaohongshu-view';
+        
+        // Update button states
+        document.getElementById('xiaohongshuViewBtn').classList.add('active');
+        document.getElementById('gmailViewBtn').classList.remove('active');
+        document.getElementById('instagramViewBtn').classList.remove('active');
+        
+        // Save preference
+        localStorage.setItem('dashboardView', 'xiaohongshu');
+        
+        console.log('Switched to Xiaohongshu view');
     }
 
     restoreViewPreference() {
-        const savedView = localStorage.getItem('dashboardView') || 'card';
-        if (savedView === 'list') {
-            this.switchToListView();
+        const savedView = localStorage.getItem('dashboardView') || 'xiaohongshu';
+        if (savedView === 'gmail') {
+            this.switchToGmailView();
+        } else if (savedView === 'instagram') {
+            this.switchToInstagramView();
         } else {
-            this.switchToCardView();
+            this.switchToXiaohongshuView();
         }
     }
 }

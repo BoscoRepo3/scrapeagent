@@ -289,7 +289,9 @@ app.get('/api/data', async (req, res) => {
         is_favorite,
         read_at,
         saved_at,
-        favorited_at
+        favorited_at,
+        images,
+        primary_image_url
       FROM artifacts 
       ${whereClause}
       ORDER BY ${orderBy}
@@ -489,7 +491,9 @@ app.get('/api/data/detail/:id', async (req, res) => {
         is_favorite,
         read_at,
         saved_at,
-        favorited_at
+        favorited_at,
+        images,
+        primary_image_url
       FROM artifacts 
       WHERE id = $1
     `;

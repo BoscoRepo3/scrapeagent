@@ -1409,3 +1409,743 @@ body {
         gap: 8px;
     }
 } 
+
+/* =================================== */
+/* INSTAGRAM STYLE LAYOUT */
+/* =================================== */
+
+.instagram-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.instagram-card {
+    background-color: var(--surface-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-light);
+    border: 1px solid var(--border-color);
+    transition: var(--transition);
+    cursor: pointer;
+    margin-bottom: 20px;
+    min-height: 380px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+}
+
+.instagram-card:hover {
+    box-shadow: var(--shadow-medium);
+    transform: translateY(-2px);
+}
+
+.instagram-card-image {
+    height: 280px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 64px;
+    overflow: hidden;
+    border-radius: 8px;
+    margin: 12px 12px 0 12px;
+}
+
+.image-overlay {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    transition: var(--transition);
+}
+
+.image-overlay:hover {
+    background: rgba(0, 0, 0, 0.8);
+    transform: scale(1.1);
+}
+
+.score-icon {
+    font-size: 20px !important;
+    color: white;
+}
+
+.instagram-card-content {
+    flex: 1;
+    padding: 0 16px 16px 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.instagram-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 0 4px;
+}
+
+.instagram-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.instagram-username {
+    font-weight: 600;
+    font-size: 16px;
+    color: var(--text-primary);
+}
+
+.instagram-title {
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 1.4;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+}
+
+.instagram-content {
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.instagram-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+    padding: 0 4px;
+}
+
+.instagram-action-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 50%;
+    transition: var(--transition);
+    color: var(--text-primary);
+}
+
+.instagram-action-btn:hover {
+    background-color: var(--hover-color);
+}
+
+.instagram-action-btn .material-icons {
+    font-size: 24px;
+}
+
+.instagram-action-btn.approve .material-icons {
+    color: var(--secondary-color);
+}
+
+.instagram-action-btn.reject .material-icons {
+    color: var(--danger-color);
+}
+
+.instagram-engagement {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px;
+    margin-bottom: 8px;
+}
+
+.instagram-engagement .material-icons {
+    font-size: 16px;
+    color: var(--primary-color);
+}
+
+.instagram-engagement-text {
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.instagram-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.instagram-meta .instagram-status {
+    position: static;
+    margin: 0;
+    border: none;
+    box-shadow: none;
+    display: none; /* Hide duplicate status in meta */
+}
+
+.instagram-source {
+    background-color: rgba(26, 115, 232, 0.1);
+    color: var(--primary-color);
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    font-size: 10px;
+}
+
+.instagram-status {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    z-index: 10;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    border: 2px solid white;
+}
+
+.instagram-status.pending {
+    background-color: var(--warning-color);
+    color: white;
+}
+
+.instagram-status.approved {
+    background-color: var(--secondary-color);
+    color: white;
+}
+
+.instagram-status.rejected {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+/* =================================== */
+/* GMAIL STYLE LAYOUT */
+/* =================================== */
+
+.gmail-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.gmail-item {
+    display: flex;
+    align-items: center;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border-color);
+    transition: var(--transition);
+    cursor: pointer;
+    min-height: 60px;
+}
+
+.gmail-item:hover {
+    background-color: var(--hover-color);
+}
+
+.gmail-item:last-child {
+    border-bottom: none;
+}
+
+.gmail-item.unread {
+    background-color: #f8f9ff;
+    border-left: 3px solid var(--primary-color);
+    font-weight: 500;
+}
+
+.gmail-checkbox {
+    margin-right: 16px;
+    width: 16px;
+    height: 16px;
+}
+
+.gmail-star {
+    margin-right: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.gmail-star:hover,
+.gmail-star.starred {
+    color: #fbbc04;
+}
+
+.gmail-sender {
+    width: 200px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 16px;
+}
+
+.gmail-subject {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gmail-snippet {
+    color: var(--text-secondary);
+    margin-left: 8px;
+    font-weight: normal;
+}
+
+.gmail-labels {
+    display: flex;
+    gap: 4px;
+    margin-right: 12px;
+}
+
+.gmail-label {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.gmail-label.linkedin {
+    background-color: #0077b5;
+    color: white;
+}
+
+.gmail-label.rss {
+    background-color: var(--warning-color);
+    color: white;
+}
+
+.gmail-date {
+    width: 80px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.gmail-actions {
+    display: flex;
+    gap: 4px;
+    margin-left: 12px;
+    opacity: 0;
+    transition: var(--transition);
+}
+
+.gmail-item:hover .gmail-actions {
+    opacity: 1;
+}
+
+.gmail-action-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: var(--transition);
+    background-color: transparent;
+    color: var(--text-secondary);
+}
+
+.gmail-action-btn:hover {
+    background-color: var(--hover-color);
+    color: var(--text-primary);
+}
+
+.gmail-action-btn.approve:hover {
+    background-color: var(--secondary-color);
+    color: white;
+}
+
+.gmail-action-btn.reject:hover {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+.gmail-action-btn .material-icons {
+    font-size: 16px;
+}
+
+/* =================================== */
+/* VIEW SWITCHING LOGIC */
+/* =================================== */
+
+/* Hide all grids by default */
+.data-grid.gmail-grid,
+.data-grid.instagram-grid,
+.data-grid.xiaohongshu-grid {
+    display: none;
+}
+
+/* Show appropriate grid based on body class */
+.gmail-view .data-grid.gmail-grid {
+    display: flex;
+}
+
+.instagram-view .data-grid.instagram-grid {
+    display: grid;
+}
+
+.xiaohongshu-view .data-grid.xiaohongshu-grid {
+    display: grid;
+}
+
+/* Xiaohongshu Grid Layout */
+.xiaohongshu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    padding: 16px 0;
+}
+
+/* =================================== */
+/* XIAOHONGSHU STYLE LAYOUT */
+/* =================================== */
+
+.xhs-card {
+    background-color: var(--surface-color);
+    border-radius: 12px;
+    box-shadow: var(--shadow-light);
+    overflow: hidden;
+    transition: var(--transition);
+    cursor: pointer;
+    position: relative;
+    border: 1px solid var(--border-color);
+}
+
+.xhs-card:hover {
+    box-shadow: var(--shadow-medium);
+    transform: translateY(-2px);
+}
+
+.xhs-status {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    z-index: 10;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    border: 2px solid white;
+}
+
+.xhs-status.pending {
+    background-color: var(--warning-color);
+    color: white;
+}
+
+.xhs-status.approved {
+    background-color: var(--secondary-color);
+    color: white;
+}
+
+.xhs-status.rejected {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+.xhs-image {
+    width: 100%;
+    height: 180px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 48px;
+    overflow: hidden;
+}
+
+.xhs-content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.xhs-title {
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--text-primary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 34px;
+}
+
+.xhs-preview {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 33px;
+}
+
+.xhs-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--text-secondary);
+}
+
+.xhs-author,
+.xhs-score {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.xhs-author .material-icons,
+.xhs-score .material-icons {
+    font-size: 12px;
+}
+
+.xhs-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+}
+
+.xhs-action-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 6px;
+    background-color: var(--hover-color);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition);
+    font-size: 12px;
+}
+
+.xhs-action-btn:hover {
+    background-color: var(--primary-color);
+    color: white;
+}
+
+.xhs-action-btn.approve:hover {
+    background-color: var(--secondary-color);
+}
+
+.xhs-action-btn.reject:hover {
+    background-color: var(--danger-color);
+}
+
+.xhs-action-btn.save.active {
+    background-color: var(--warning-color);
+    color: white;
+}
+
+.xhs-action-btn .material-icons {
+    font-size: 16px;
+}
+
+/* Responsive adjustments for Instagram layout */
+@media (max-width: 768px) {
+    .instagram-grid {
+        max-width: 100%;
+        padding: 0 16px;
+    }
+    
+    .instagram-card {
+        margin-bottom: 16px;
+        min-height: 350px;
+    }
+    
+    .instagram-card-image {
+        height: 250px;
+        margin: 12px;
+    }
+    
+    .instagram-title {
+        font-size: 18px;
+    }
+    
+    .instagram-content {
+        font-size: 14px;
+        -webkit-line-clamp: 3;
+    }
+    
+    .gmail-sender {
+        width: 120px;
+    }
+    
+    .gmail-date {
+        width: 60px;
+    }
+    
+    /* Xiaohongshu responsive */
+    .xiaohongshu-grid {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 10px;
+    }
+    
+    .xhs-image {
+        height: 150px;
+        font-size: 36px;
+    }
+    
+    .xhs-content {
+        padding: 10px;
+        gap: 6px;
+    }
+    
+    .xhs-title {
+        font-size: 13px;
+    }
+    
+    .xhs-preview {
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 480px) {
+    .instagram-grid {
+        padding: 0 8px;
+    }
+    
+    .instagram-card {
+        margin-bottom: 12px;
+        min-height: 300px;
+    }
+    
+    .instagram-card-image {
+        height: 200px;
+        margin: 8px;
+        font-size: 48px;
+    }
+    
+    .instagram-avatar {
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+    }
+    
+    .instagram-username {
+        font-size: 14px;
+    }
+    
+    .instagram-title {
+        font-size: 16px;
+    }
+    
+    .instagram-content {
+        font-size: 14px;
+        -webkit-line-clamp: 2;
+    }
+    
+    .instagram-actions {
+        gap: 12px;
+    }
+    
+    .gmail-item {
+        padding: 8px 16px;
+        flex-wrap: wrap;
+    }
+    
+    .gmail-sender {
+        width: 100px;
+    }
+    
+    .gmail-subject {
+        order: 3;
+        width: 100%;
+        margin-top: 4px;
+    }
+    
+    /* Xiaohongshu mobile */
+    .xiaohongshu-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+    
+    .xhs-image {
+        height: 120px;
+        font-size: 32px;
+    }
+    
+    .xhs-content {
+        padding: 8px;
+        gap: 4px;
+    }
+    
+    .xhs-title {
+        font-size: 12px;
+        min-height: 30px;
+    }
+    
+    .xhs-preview {
+        font-size: 10px;
+        min-height: 26px;
+        -webkit-line-clamp: 2;
+    }
+    
+    .xhs-meta {
+        font-size: 10px;
+    }
+    
+    .xhs-actions {
+        margin-top: 6px;
+        padding-top: 6px;
+        gap: 3px;
+    }
+    
+    .xhs-action-btn {
+        padding: 4px 6px;
+    }
+    
+    .xhs-action-btn .material-icons {
+        font-size: 14px;
+    }
+} 

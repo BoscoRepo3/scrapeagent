@@ -8,7 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
-<body class="card-view">
+<body class="xiaohongshu-view">
     <!-- top navigation bar -->
     <header class="header">
         <div class="header-content">
@@ -136,10 +136,13 @@
                 </div>
                 <div class="toolbar-actions">
                     <div class="view-toggle">
-                        <button class="btn btn-icon" id="listViewBtn" title="List View">
+                        <button class="btn btn-icon" id="gmailViewBtn" title="Gmail Style">
                             <span class="material-icons">view_list</span>
                         </button>
-                        <button class="btn btn-icon active" id="cardViewBtn" title="Card View">
+                        <button class="btn btn-icon" id="instagramViewBtn" title="Instagram Style">
+                            <span class="material-icons">view_comfy</span>
+                        </button>
+                        <button class="btn btn-icon active" id="xiaohongshuViewBtn" title="Xiaohongshu Style">
                             <span class="material-icons">view_module</span>
                         </button>
                     </div>
@@ -165,12 +168,16 @@
                     <span>Loading...</span>
                 </div>
                 
-                <div class="data-grid" id="dataGrid">
-                    <!-- data grid --> 
+                <div class="data-grid gmail-grid" id="gmailGrid">
+                    <!-- Gmail-style list --> 
                 </div>
                 
-                <div class="data-grid card-grid" id="cardGrid">
-                    <!-- card grid -->
+                <div class="data-grid instagram-grid" id="instagramGrid">
+                    <!-- Instagram-style grid -->
+                </div>
+                
+                <div class="data-grid xiaohongshu-grid" id="xiaohongshuGrid">
+                    <!-- Xiaohongshu-style card grid -->
                 </div>
 
                 <!-- pagination -->
